@@ -1,23 +1,25 @@
 version: '3.8'
 
 services:
-  mysql-container:
-    container_name: mysql-container
-    image: mysql:8.2.0
+  postgres-db:
+    container_name: postgres-db
+    image: postgres:16-alpine
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
-      MYSQL_DATABASE: ${DB_NAME:-lms_dev}
+      POSTGRES_DB: ${DB_NAME:-lms_dev}
+      POSTGRES_USER: ${DB_USERNAME:-root}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-root}
     ports:
-      - "3306:3306"
+      - "5432:5432"
     networks:
       - lms-network
     volumes:
-      - ./mysql_data:/var/lib/mysql
+      - ./postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      timeout: 20s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-root} -d ${DB_NAME:-lms_dev}"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
 
   redis_container:
     image: redis:latest
@@ -31,19 +33,20 @@ services:
     networks:
       - lms-network
 
-  phpmyadmin:
-    image: phpmyadmin:latest
-    container_name: phpmyadmin
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
     restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-root}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
     ports:
       - "8080:80"
-    environment:
-      PMA_HOST: mysql-container
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
     networks:
       - lms-network
     depends_on:
-      - mysql-container
+      - postgres-db
 
   redis-commander:
     image: rediscommander/redis-commander:latest
@@ -59,7 +62,7 @@ services:
       - redis_container
 
 volumes:
-  mysql_data:
+  postgres_data:
     driver: local
   redis_data:
     driver: local
