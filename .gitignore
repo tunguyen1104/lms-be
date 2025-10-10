@@ -37,5 +37,6 @@ out/
 .vscode/
 
 ### Database folders ###
-mysql-data/
-redis-data/
+mysql_data/
+redis_data/
+postgres_data/
