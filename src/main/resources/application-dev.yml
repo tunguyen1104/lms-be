@@ -22,7 +22,7 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
-    database-platform: org.hibernate.dialect.PostgreSQLDialect
+
   # Mail Configuration (Development - Use Mailhog or similar)
   mail:
     host: ${MAIL_HOST:localhost}
