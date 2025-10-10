@@ -33,7 +33,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-web")
 	implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
-    runtimeOnly("com.mysql:mysql-connector-j")
+    runtimeOnly("org.postgresql:postgresql")
     // jwt
     implementation("io.jsonwebtoken:jjwt:0.12.6")
     implementation("io.jsonwebtoken:jjwt-api:0.12.6")
