@@ -37,19 +37,6 @@ spring:
             enable: false
             required: false
 
-  # Redis Configuration (Optional)
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD}
-      timeout: 2000ms
-      lettuce:
-        pool:
-          max-active: 8
-          max-idle: 8
-          min-idle: 0
-
   # Development Tools
   devtools:
     restart:
@@ -85,6 +72,18 @@ app:
   email:
     from: ${EMAIL_FROM:noreply@lms-dev.local}
     support: ${EMAIL_SUPPORT:support@lms-dev.local}
+  
+  # Redis Configuration using ApplicationProperties
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:root}
+    timeout: 2000
+    pool:
+      max-active: 8
+      max-idle: 8
+      min-idle: 0
+      max-wait: -1
 
 # Logging Configuration (Development)
 logging:
