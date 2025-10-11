@@ -1,4 +1,36 @@
 package com.project.lms.modules.auth.api;
 
+import com.project.lms.modules.auth.api.dto.SignInRequest;
+import com.project.lms.modules.auth.application.AuthenticationService;
+import com.project.lms.shared.api.ApiResponse;
+import jakarta.validation.Valid;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Log4j2
+@RestController
+@RequestMapping("/api/auth")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AuthController {
+
+    AuthenticationService authenticationService;
+
+    @PostMapping("/signIn")
+    public ResponseEntity<?> login(@Valid @RequestBody SignInRequest request) {
+        log.info("Login request received");
+        log.debug(request.toString());
+        var result = authenticationService.authenticate(request);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .data(result)
+                .status(ApiResponse.Status.SUCCESS)
+                .build());
+    }
 }
