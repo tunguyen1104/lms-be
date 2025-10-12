@@ -45,7 +45,8 @@ public class ApplicationProperties {
     @Setter
     public static class Email {
         private String from = "noreply@lms.local";
-        private String support = "support@lms.local";
+        private String support = "support@lms.com";
+        private String confirmUserEndpoint = "http://localhost:8081/api/auth/verify-email";
     }
 
     @Getter

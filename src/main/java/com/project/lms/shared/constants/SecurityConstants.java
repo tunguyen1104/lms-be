@@ -6,6 +6,7 @@ public class SecurityConstants {
             "/api/auth/signIn",
             "/api/auth/signUp",
             "/api/auth/refresh",
+            "/api/auth/verify-email",
 
             // Swagger endpoints (OpenAPI 3 with springdoc)
             "/v3/api-docs/**",
