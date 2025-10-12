@@ -23,19 +23,21 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
 
-  # Mail Configuration (Development - Use Mailhog or similar)
   mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:1025}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
     properties:
       mail:
         smtp:
-          auth: false
+          auth: true
           starttls:
-            enable: false
-            required: false
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 3000
+          writetimeout: 5000
 
   # Development Tools
   devtools:
@@ -70,9 +72,10 @@ app:
       max-size: ${MAX_FILE_SIZE:10MB}
   
   email:
-    from: ${EMAIL_FROM:noreply@lms-dev.local}
+    from: ${EMAIL_FROM:noreply@gmail.com}
     support: ${EMAIL_SUPPORT:support@lms-dev.local}
-  
+    confirm-user-endpoint: ${API_BASE_URL:http://localhost:8081}/api/auth/verify-email
+
   # Redis Configuration using ApplicationProperties
   redis:
     host: ${REDIS_HOST:localhost}
