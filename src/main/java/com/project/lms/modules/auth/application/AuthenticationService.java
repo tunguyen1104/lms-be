@@ -1,5 +1,10 @@
 package com.project.lms.modules.auth.application;
 
+import com.project.lms.modules.auth.api.dto.RegisterResponse;
+import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
+import com.project.lms.modules.auth.domain.RedisUser;
+import com.project.lms.modules.auth.domain.RedisUserRepository;
+import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.constants.ErrorCode;
 
@@ -10,6 +15,8 @@ import com.project.lms.modules.auth.api.dto.SignInRequest;
 import com.project.lms.modules.auth.api.dto.TokenResponse;
 import com.project.lms.modules.auth.infrastructure.JwtTokenUtils;
 
+import com.project.lms.shared.service.EmailService;
+import jakarta.mail.MessagingException;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -18,7 +25,9 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.io.UnsupportedEncodingException;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -32,6 +41,9 @@ public class AuthenticationService {
     PasswordEncoder passwordEncoder;
     JwtTokenUtils jwtTokenUtils;
     RedisTemplate<String, Object> redisTemplate;
+    UserRepository userRepository;
+    RedisUserRepository redisUserRepository;
+    EmailService emailService;
 
     public TokenResponse authenticate(SignInRequest request) {
         log.debug("Entering authenticate, email={}", request.getEmail());
@@ -62,4 +74,40 @@ public class AuthenticationService {
         log.debug("Exiting authenticate, email={}", request.getEmail());
         return token;
     }
+
+    @Transactional(rollbackFor = Exception.class)
+    public RegisterResponse register(UserRegistrationRequest request) {
+
+        if (userRepository.existsByEmail(request.getEmail()) || redisUserRepository.existsByEmail(request.getEmail())) {
+            throw new AppException(ErrorCode.USED_EMAIL);
+        }
+
+        String verificationToken = UUID.randomUUID().toString();
+
+        RedisUser redisUser = RedisUser.builder()
+                .email(request.getEmail())
+                .fullName(String.format("%s %s", request.getFirstName(), request.getLastName()))
+                .password(passwordEncoder.encode(request.getPassword()))
+                .role(request.getRole())
+                .verificationToken(verificationToken)
+                .createdAt(java.time.LocalDateTime.now())
+                .isGmailAuth(true)
+                .build();
+
+        redisUserRepository.save(redisUser);
+
+        try {
+            emailService.sendConfirmLink(request.getEmail(), verificationToken);
+        } catch (MessagingException | UnsupportedEncodingException e) {
+            log.error("Failed to send verification email to {}", request.getEmail(), e);
+            throw new AppException(ErrorCode.EMAIL_SEND_FAILED);
+        }
+
+        log.info("Event: Gmail user registered temporarily in Redis, email={}", request.getEmail());
+
+        return RegisterResponse.builder()
+                .email(request.getEmail())
+                .build();
+    }
+
 }

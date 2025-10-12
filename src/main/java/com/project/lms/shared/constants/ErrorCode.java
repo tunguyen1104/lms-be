@@ -22,6 +22,9 @@ public enum ErrorCode {
     INVALID_REQUEST(1010, "Invalid Request", HttpStatus.BAD_REQUEST),
 
     INVALID_TOKEN_TYPE(1011, "Invalid Token Type", HttpStatus.BAD_REQUEST),
+
+    EMAIL_SEND_FAILED(1012, "Email Sent Failed", HttpStatus.BAD_REQUEST),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;

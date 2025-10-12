@@ -1,6 +1,7 @@
 package com.project.lms.modules.auth.api;
 
 import com.project.lms.modules.auth.api.dto.SignInRequest;
+import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
 import com.project.lms.modules.auth.application.AuthenticationService;
 import com.project.lms.shared.api.ApiResponse;
 import jakarta.validation.Valid;
@@ -9,10 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @Log4j2
 @RestController
@@ -28,6 +26,15 @@ public class AuthController {
         log.info("Login request received");
         log.debug(request.toString());
         var result = authenticationService.authenticate(request);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .data(result)
+                .status(ApiResponse.Status.SUCCESS)
+                .build());
+    }
+
+    @PostMapping("/signUp")
+    public ResponseEntity<?> register(@Valid @RequestBody UserRegistrationRequest request) {
+        var result = authenticationService.register(request);
         return ResponseEntity.ok(ApiResponse.builder()
                 .data(result)
                 .status(ApiResponse.Status.SUCCESS)
