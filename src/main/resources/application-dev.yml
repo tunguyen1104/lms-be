@@ -72,7 +72,7 @@ app:
       max-size: ${MAX_FILE_SIZE:10MB}
   
   email:
-    from: ${EMAIL_FROM:noreply@gmail.com}
+    from: ${EMAIL_FROM:noreply@example.com}
     support: ${EMAIL_SUPPORT:support@lms-dev.local}
     confirm-user-endpoint: ${API_BASE_URL:http://localhost:8081}/api/auth/verify-email
 

@@ -119,7 +119,6 @@ public class AuthenticationService {
         RedisUser redisUser = redisUserRepository.findByVerificationToken(verificationCode)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
-        assert redisUser != null;
         // Handle Redis user verification (Gmail users)
         log.debug("Processing Redis user verification, email={}", redisUser.getEmail());
 
