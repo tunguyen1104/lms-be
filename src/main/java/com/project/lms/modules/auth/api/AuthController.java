@@ -40,4 +40,13 @@ public class AuthController {
                 .status(ApiResponse.Status.SUCCESS)
                 .build());
     }
+
+    @GetMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(@RequestParam String verifyCode) {
+        authenticationService.verifyEmail(verifyCode);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Email verified successfully! You can now log in.")
+                .build());
+    }
 }

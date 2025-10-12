@@ -4,6 +4,8 @@ import com.project.lms.modules.auth.api.dto.RegisterResponse;
 import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
 import com.project.lms.modules.auth.domain.RedisUser;
 import com.project.lms.modules.auth.domain.RedisUserRepository;
+import com.project.lms.modules.user.domain.Role;
+import com.project.lms.modules.user.domain.RoleRepository;
 import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.constants.ErrorCode;
@@ -44,6 +46,7 @@ public class AuthenticationService {
     UserRepository userRepository;
     RedisUserRepository redisUserRepository;
     EmailService emailService;
+    RoleRepository roleRepository;
 
     public TokenResponse authenticate(SignInRequest request) {
         log.debug("Entering authenticate, email={}", request.getEmail());
@@ -110,4 +113,35 @@ public class AuthenticationService {
                 .build();
     }
 
+    public void verifyEmail(String verificationCode) {
+        log.debug("Entering verifyEmail, verificationCode={}", verificationCode);
+
+        RedisUser redisUser = redisUserRepository.findByVerificationToken(verificationCode)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        assert redisUser != null;
+        // Handle Redis user verification (Gmail users)
+        log.debug("Processing Redis user verification, email={}", redisUser.getEmail());
+
+        // Get role for the user
+        Role role = roleRepository.findByName(redisUser.getRole())
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+
+        // Create actual user in database
+        User user = User.builder()
+                .email(redisUser.getEmail())
+                .fullName(redisUser.getFullName())
+                .password(redisUser.getPassword())
+                .enabled(true)
+                .role(role)
+                .build();
+        userRepository.save(user);
+
+        // Remove from Redis
+        redisUserRepository.delete(redisUser);
+
+        log.info("Event: Gmail user email verified and moved to database, email={}, userId={}",
+                user.getEmail(), user.getId());
+        log.debug("Exiting verifyEmail, userId={}", user.getId());
+    }
 }
