@@ -1,7 +1,6 @@
 package com.project.lms.modules.auth.api;
 
-import com.project.lms.modules.auth.api.dto.SignInRequest;
-import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
+import com.project.lms.modules.auth.api.dto.*;
 import com.project.lms.modules.auth.application.AuthenticationService;
 import com.project.lms.shared.api.ApiResponse;
 import jakarta.validation.Valid;
@@ -47,6 +46,36 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.builder()
                 .status(ApiResponse.Status.SUCCESS)
                 .message("Email verified successfully! You can now log in.")
+                .build());
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        log.info("Forgot password request for email: {}", request.getEmail());
+        authenticationService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("A password reset link has been sent to your email address!")
+                .build());
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody ResetTokenRequest secretKey) {
+        log.info("Reset password request received");
+        authenticationService.resetPassword(secretKey);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Token validated successfully")
+                .build());
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        log.info("Change password request received");
+        authenticationService.changePassword(request);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Password changed successfully")
                 .build());
     }
 }
