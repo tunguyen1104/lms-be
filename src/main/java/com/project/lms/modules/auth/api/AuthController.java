@@ -60,7 +60,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody ResetTokenRequest secretKey) {
+    public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetTokenRequest secretKey) {
         log.info("Reset password request received");
         authenticationService.resetPassword(secretKey);
         return ResponseEntity.ok(ApiResponse.builder()
@@ -77,5 +77,16 @@ public class AuthController {
                 .status(ApiResponse.Status.SUCCESS)
                 .message("Password changed successfully")
                 .build());
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@Valid @RequestBody LogoutRequest request) {
+        log.info("Logout request: {}", request);
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .data(authenticationService.logout(request))
+                        .status(ApiResponse.Status.SUCCESS)
+                        .build()
+        );
     }
 }

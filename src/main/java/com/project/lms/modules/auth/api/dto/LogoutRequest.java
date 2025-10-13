@@ -2,12 +2,10 @@ package com.project.lms.modules.auth.api.dto;
 
 import lombok.*;
 
+import java.io.Serializable;
+
 @Getter
 @Setter
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class UserLogoutRequest {
-    private String accessToken;
+public class LogoutRequest implements Serializable {
     private String refreshToken;
 }
