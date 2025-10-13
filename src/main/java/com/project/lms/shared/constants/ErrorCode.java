@@ -14,6 +14,7 @@ public enum ErrorCode {
     INVALID_REFRESH_TOKEN(1003, "Invalid Refresh Token", HttpStatus.UNAUTHORIZED),
     ACCOUNT_DISABLED(1004, "Account Disabled", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED(1005, "Access Denied", HttpStatus.UNAUTHORIZED),
+    TOKEN_REVOKED(1013, "Token Revoked", HttpStatus.BAD_REQUEST),
     // Usual error:
     USERNAME_OR_PASSWORD_INCORRECT(1006, "Username or Password Incorrect", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1007, "User Not Found", HttpStatus.NOT_FOUND),

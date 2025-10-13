@@ -78,4 +78,15 @@ public class AuthController {
                 .message("Password changed successfully")
                 .build());
     }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@Valid @RequestBody LogoutRequest request) {
+        log.info("Logout request: {}", request);
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .data(authenticationService.logout(request))
+                        .status(ApiResponse.Status.SUCCESS)
+                        .build()
+        );
+    }
 }

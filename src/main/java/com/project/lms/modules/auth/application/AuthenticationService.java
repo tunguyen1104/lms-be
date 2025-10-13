@@ -1,6 +1,8 @@
 package com.project.lms.modules.auth.application;
 
 import com.project.lms.modules.auth.api.dto.*;
+import com.project.lms.modules.auth.domain.InvalidatedToken;
+import com.project.lms.modules.auth.domain.InvalidatedTokenRepository;
 import com.project.lms.modules.auth.domain.RedisUser;
 import com.project.lms.modules.auth.domain.RedisUserRepository;
 import com.project.lms.modules.user.domain.Role;
@@ -17,12 +19,14 @@ import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.auth.infrastructure.JwtTokenUtils;
 
 import com.project.lms.shared.service.EmailService;
+import io.jsonwebtoken.Claims;
 import jakarta.mail.MessagingException;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,6 +35,7 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.io.UnsupportedEncodingException;
+import java.util.Date;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -50,6 +55,7 @@ public class AuthenticationService {
     RoleRepository roleRepository;
     ApplicationProperties applicationProperties;
     TemplateEngine templateEngine;
+    InvalidatedTokenRepository invalidatedTokenRepository;
 
     public TokenResponse authenticate(SignInRequest request) {
         log.debug("Entering authenticate, email={}", request.getEmail());
@@ -233,5 +239,52 @@ public class AuthenticationService {
         userRepository.save(user);
         log.info("Event: Password changed successfully, userId={}", user.getId());
         log.debug("Exiting changePassword");
+    }
+
+    public boolean logout(LogoutRequest request) {
+        log.debug("Entering logout, request={}", request);
+
+        // Retrieve authentication
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            log.warn("No authenticated user found for logout attempt");
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        User user = (User) authentication.getPrincipal();
+        log.debug("Processing logout for userId={}", user.getId());
+
+        Claims claims = verifyRefreshToken(request.getRefreshToken(), user);
+
+        String jit = claims.getId();
+        Date expiryTime = claims.getExpiration();
+        invalidatedTokenRepository.save(InvalidatedToken.builder()
+                        .id(jit)
+                        .expiryTime(expiryTime)
+                        .build());
+
+        // Remove refresh token from Redis
+        redisTemplate.delete(user.getId().toString());
+        log.debug("Deleted refresh token from Redis for userId={}", user.getId());
+
+        // Clear authentication context
+        SecurityContextHolder.clearContext();
+        log.info("Event: User logged out successfully, userId={}", user.getId());
+        log.debug("Exiting logout, userId={}", user.getId());
+        return true;
+    }
+
+    public Claims verifyRefreshToken(String refreshToken, User user) {
+        log.debug("Entering verifyRefreshToken, refreshToken={}", refreshToken);
+
+        if (invalidatedTokenRepository.existsById(refreshToken)) {
+            log.warn("Refresh token has been invalidated: {}", refreshToken);
+            throw new AppException(ErrorCode.TOKEN_REVOKED);
+        }
+
+        Claims claims = jwtTokenUtils.extractAllClaims(refreshToken, TokenType.REFRESH_TOKEN);
+        if(!claims.getSubject().equals(user.getEmail()) || claims.getExpiration().before(new Date())) {
+            throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        return claims;
     }
 }
