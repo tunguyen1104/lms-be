@@ -1,9 +1,6 @@
 package com.project.lms.modules.auth.api;
 
-import com.project.lms.modules.auth.api.dto.ChangePasswordRequest;
-import com.project.lms.modules.auth.api.dto.ForgotPasswordRequest;
-import com.project.lms.modules.auth.api.dto.SignInRequest;
-import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
+import com.project.lms.modules.auth.api.dto.*;
 import com.project.lms.modules.auth.application.AuthenticationService;
 import com.project.lms.shared.api.ApiResponse;
 import jakarta.validation.Valid;
@@ -63,7 +60,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody String secretKey) {
+    public ResponseEntity<?> resetPassword(@RequestBody ResetTokenRequest secretKey) {
         log.info("Reset password request received");
         authenticationService.resetPassword(secretKey);
         return ResponseEntity.ok(ApiResponse.builder()

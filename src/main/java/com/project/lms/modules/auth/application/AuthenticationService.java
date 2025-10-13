@@ -181,10 +181,10 @@ public class AuthenticationService {
         log.info("Event: Reset link has been sent to your email, email={}", user.getEmail());
     }
 
-    public void resetPassword(String secretKey) {
+    public void resetPassword(ResetTokenRequest secretKey) {
         log.debug("Entering resetPassword");
 
-        validateResetToken(secretKey);
+        validateResetToken(secretKey.getSecretKey());
     }
 
     public User validateResetToken(String resetToken) {
