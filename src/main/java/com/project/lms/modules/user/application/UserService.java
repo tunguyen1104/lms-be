@@ -106,7 +106,6 @@ public class UserService implements UserDetailsService {
                 .learningGoals(request.getLearningGoals())
                 .role(role)
                 .build();
-        this.userRepository.save(user);
         return userMapper.toUserResponse(userRepository.save(user));
     }
 
@@ -115,7 +114,7 @@ public class UserService implements UserDetailsService {
         checkCannotChangeSelf(id);
         User user = findByIdOrThrow(id);
         Role role = roleRepository.findByName(request.getRole()).orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-        userRepository.findUserByEmailAndIdNot(request.getEmail(), id).orElseThrow(() -> new AppException(ErrorCode.USED_EMAIL_USED));
+        userRepository.findUserByEmailAndIdNot(request.getEmail(), id).ifPresent(u -> { throw new AppException(ErrorCode.USED_EMAIL_USED); });
 
         user.setEmail(request.getEmail());
         user.setFullName(String.format("%s %s", request.getFirstName(), request.getLastName()));
