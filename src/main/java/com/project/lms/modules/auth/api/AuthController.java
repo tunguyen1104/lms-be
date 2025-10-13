@@ -1,5 +1,6 @@
 package com.project.lms.modules.auth.api;
 
+import com.project.lms.modules.auth.api.dto.ForgotPasswordRequest;
 import com.project.lms.modules.auth.api.dto.SignInRequest;
 import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
 import com.project.lms.modules.auth.application.AuthenticationService;
@@ -47,6 +48,16 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.builder()
                 .status(ApiResponse.Status.SUCCESS)
                 .message("Email verified successfully! You can now log in.")
+                .build());
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        log.info("Forgot password request for email: {}", request.getEmail());
+        authenticationService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("A password reset link has been sent to your email address!")
                 .build());
     }
 }

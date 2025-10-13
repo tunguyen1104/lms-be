@@ -1,20 +1,18 @@
 package com.project.lms.modules.auth.application;
 
-import com.project.lms.modules.auth.api.dto.RegisterResponse;
-import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
+import com.project.lms.modules.auth.api.dto.*;
 import com.project.lms.modules.auth.domain.RedisUser;
 import com.project.lms.modules.auth.domain.RedisUserRepository;
 import com.project.lms.modules.user.domain.Role;
 import com.project.lms.modules.user.domain.RoleRepository;
 import com.project.lms.modules.user.domain.UserRepository;
+import com.project.lms.shared.config.ApplicationProperties;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.constants.ErrorCode;
 
 import com.project.lms.modules.user.application.UserService;
 import com.project.lms.modules.user.domain.User;
 
-import com.project.lms.modules.auth.api.dto.SignInRequest;
-import com.project.lms.modules.auth.api.dto.TokenResponse;
 import com.project.lms.modules.auth.infrastructure.JwtTokenUtils;
 
 import com.project.lms.shared.service.EmailService;
@@ -28,6 +26,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 import java.io.UnsupportedEncodingException;
 import java.util.UUID;
@@ -47,6 +47,8 @@ public class AuthenticationService {
     RedisUserRepository redisUserRepository;
     EmailService emailService;
     RoleRepository roleRepository;
+    ApplicationProperties applicationProperties;
+    TemplateEngine templateEngine;
 
     public TokenResponse authenticate(SignInRequest request) {
         log.debug("Entering authenticate, email={}", request.getEmail());
@@ -142,5 +144,39 @@ public class AuthenticationService {
         log.info("Event: Gmail user email verified and moved to database, email={}, userId={}",
                 user.getEmail(), user.getId());
         log.debug("Exiting verifyEmail, userId={}", user.getId());
+    }
+
+    public void forgotPassword(ForgotPasswordRequest request) {
+
+        log.debug("Entering forgotPassword, email={}", request.getEmail());
+
+        User user;
+        try {
+            user = userService.loadUserByUsername(request.getEmail());
+        } catch (UsernameNotFoundException exception) {
+            log.debug("User not found, email={}", request.getEmail(), exception);
+            throw new AppException(ErrorCode.USER_NOT_FOUND);
+        }
+
+        String resetToken = jwtTokenUtils.generateResetToken(user);
+
+        // Store reset token in Redis with 1 hour expiration
+        String resetTokenKey = "reset_token:" + user.getId();
+        redisTemplate.opsForValue().set(resetTokenKey, resetToken, 1, TimeUnit.HOURS);
+
+        log.info("Event: Password reset requested, email={}, userId={}", request.getEmail(), user.getId());
+
+        String confirmLink = applicationProperties.getFrontend().getResetPasswordUrl() + "?token=" + resetToken;
+        Context context = new Context();
+        context.setVariable("confirmLink", confirmLink);
+        String emailContent = templateEngine.process("reset-password", context);
+        try {
+            emailService.sendEmail(user.getEmail(), "Reset Password", emailContent, null);
+        } catch (UnsupportedEncodingException | MessagingException e) {
+            log.error("Failed to send reset email to {}", user.getEmail(), e);
+            throw new AppException(ErrorCode.EMAIL_SEND_FAILED);
+        }
+
+        log.info("Event: Reset link has been sent to your email, email={}", user.getEmail());
     }
 }
