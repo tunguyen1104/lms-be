@@ -89,4 +89,14 @@ public class AuthController {
                         .build()
         );
     }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
+        log.info("Refresh token request: {}", request);
+        var result = authenticationService.refreshToken(request.getRefreshToken());
+        return ResponseEntity.ok(ApiResponse.builder()
+                .data(result)
+                .status(ApiResponse.Status.SUCCESS)
+                .build());
+    }
 }
