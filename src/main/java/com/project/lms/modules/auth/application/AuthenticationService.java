@@ -313,14 +313,14 @@ public class AuthenticationService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        validateResetToken(refreshToken);
+        verifyRefreshToken(refreshToken, user);
 
         // Generate new tokens
         String newAccessToken = jwtTokenUtils.generateToken(user);
         String newRefreshToken = UUID.randomUUID().toString();
 
         // Store new refresh token in Redis (replace old one)
-        redisTemplate.opsForValue().set("refresh_token:" + user.getId(), newRefreshToken); // Fixed: Store newRefreshToken, not newAccessToken
+        redisTemplate.opsForValue().set("refresh_token:" + user.getId(), newRefreshToken, 30, TimeUnit.DAYS); // Fixed: Store newRefreshToken, not newAccessToken with TTL of 30 days
         log.debug("Stored new refresh token in Redis for userId={}", user.getId());
 
         // Return new tokens
