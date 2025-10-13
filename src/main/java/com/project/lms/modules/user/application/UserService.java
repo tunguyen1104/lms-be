@@ -40,10 +40,21 @@ public class UserService implements UserDetailsService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         user.setFullName(String.format("%s %s", request.getFirstName(), request.getLastName()));
-        user.setAvatar(request.getAvatar());
         user.setBio(request.getBio());
         user.setLearningGoals(request.getLearningGoals());
 
         return userMapper.toUserResponse(userRepository.save(user));
+    }
+
+    public User findByIdOrThrow(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    public void updateUserAvatar(Long id, String avatarUrl) {
+        User user = findByIdOrThrow(id);
+        user.setAvatar(avatarUrl);
+        userRepository.save(user);
+        userMapper.toUserResponse(user);
     }
 }

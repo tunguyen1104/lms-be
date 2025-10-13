@@ -19,7 +19,6 @@ public class UpdateRequest {
     @NotBlank(message = "Last name is required")
     private String lastName;
 
-    private String avatar;
     private String bio;
     private String learningGoals;
 }
