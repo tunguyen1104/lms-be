@@ -37,6 +37,7 @@ public class ApplicationProperties {
         @Setter
         public static class Storage {
             private String path = "uploads/";
+            private String avatarFolder = "avatars/";
             private String maxSize = "10MB";
         }
     }

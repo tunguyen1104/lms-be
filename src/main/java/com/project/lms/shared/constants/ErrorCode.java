@@ -26,6 +26,13 @@ public enum ErrorCode {
 
     EMAIL_SEND_FAILED(1012, "Email Sent Failed", HttpStatus.BAD_REQUEST),
 
+    FILE_UPLOAD_FAILED(2000, "Failed to upload file", HttpStatus.INTERNAL_SERVER_ERROR),
+    FILE_DELETE_FAILED(2001, "Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR),
+    FILE_DOWNLOAD_FAILED(2002, "Failed to download file", HttpStatus.INTERNAL_SERVER_ERROR),
+    FILE_NOT_FOUND(2003, "File Not Found", HttpStatus.NOT_FOUND),
+    INVALID_FILE_TYPE(2004, "Invalid file type", HttpStatus.BAD_REQUEST),
+    FILE_NAME_INVALID(2005, "File Name Invalid", HttpStatus.BAD_REQUEST),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;

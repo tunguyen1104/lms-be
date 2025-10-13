@@ -11,6 +11,7 @@ import com.project.lms.shared.utils.AuthenticationFacade;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@Log4j2
 public class UserService implements UserDetailsService {
 
     UserRepository userRepository;
@@ -40,10 +42,21 @@ public class UserService implements UserDetailsService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         user.setFullName(String.format("%s %s", request.getFirstName(), request.getLastName()));
-        user.setAvatar(request.getAvatar());
         user.setBio(request.getBio());
         user.setLearningGoals(request.getLearningGoals());
 
         return userMapper.toUserResponse(userRepository.save(user));
+    }
+
+    public User findByIdOrThrow(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    public void updateUserAvatar(Long id, String avatarUrl) {
+        User user = findByIdOrThrow(id);
+        user.setAvatar(avatarUrl);
+        userRepository.save(user);
+        log.info("✅ User avatar updated: userId={}, newAvatarUrl={}", id, avatarUrl);
     }
 }

@@ -1,0 +1,92 @@
+package com.project.lms.modules.file.application;
+
+import com.project.lms.modules.file.api.dto.FileDownloadResponse;
+import com.project.lms.modules.file.api.dto.FileResponse;
+import com.project.lms.modules.file.domain.FileManagement;
+import com.project.lms.modules.file.domain.FileRepository;
+import com.project.lms.modules.file.mapper.FileMapper;
+import com.project.lms.modules.user.application.UserService;
+import com.project.lms.modules.user.domain.User;
+import com.project.lms.modules.user.domain.UserRole;
+import com.project.lms.shared.config.ApplicationProperties;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.exceptions.AppException;
+import com.project.lms.shared.service.S3Service;
+import com.project.lms.shared.utils.AuthenticationFacade;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@Log4j2
+public class FileService {
+    S3Service s3Service;
+    FileRepository fileRepository;
+    FileMapper fileMapper;
+    ApplicationProperties applicationProperties;
+    UserService userService;
+    AuthenticationFacade authenticationFacade;
+
+    public FileResponse uploadAvatar(MultipartFile uploadFile) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        log.info("Request to upload avatar for user ID: {}", user.getId());
+
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder());
+        // Update user's avatar URL in database
+        userService.updateUserAvatar(user.getId(), file.getUrl());
+
+        return file;
+    }
+
+    public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder) {
+        FileManagement fileManagement = s3Service.uploadFile(uploadedFile, user.getId(), folder);
+        fileManagement.setUploadedBy(user);
+        fileRepository.save(fileManagement);
+        return fileMapper.toFileResponse(fileManagement);
+    }
+
+    public FileDownloadResponse downloadFile(String fileUrl) {
+        FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
+        byte[] fileContent = s3Service.downloadFile(fileManagement.getPath());
+        return new FileDownloadResponse(fileContent, fileManagement.getName(), fileManagement.getContentType());
+    }
+
+    public void deleteFile(String fileUrl) {
+        if (fileUrl == null) throw new AppException(ErrorCode.FILE_NOT_FOUND);
+        FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
+        var isAdmin = userService.getProfile().getRole().equals(UserRole.ADMIN.name());
+
+        // Allow admin to delete any file, others can only delete their own files
+        String email =  authenticationFacade.getAuthenticatedUser().getEmail();
+        if (!isAdmin && !fileManagement.getUploadedBy().getEmail().equals(email)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        // Delete file relate in all table
+
+        s3Service.deleteFile(fileManagement.getPath());
+        fileRepository.delete(fileManagement);
+    }
+
+    private Long extractUserIdFromFileName(String fileName) {
+        if (fileName == null || !fileName.startsWith("user_")) {
+            throw new AppException(ErrorCode.FILE_NAME_INVALID);
+        }
+
+        try {
+            String[] parts = fileName.split("_", 3);
+            if (parts.length < 3) {
+                return null;
+            }
+            return Long.parseLong(parts[1]);
+        } catch (NumberFormatException e) {
+            throw new AppException(ErrorCode.FILE_NAME_INVALID);
+        }
+    }
+
+}

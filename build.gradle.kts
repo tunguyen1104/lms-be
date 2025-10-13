@@ -42,7 +42,14 @@ dependencies {
     implementation("org.mapstruct:mapstruct:1.6.3")
     // https://mvnrepository.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.13")
+
     implementation("org.springframework.boot:spring-boot-starter-mail")
+
+    // AWS S3 dependencies
+    implementation("software.amazon.awssdk:s3:2.21.45")
+    implementation("software.amazon.awssdk:s3-presigner:2.21.45")
+    implementation("software.amazon.awssdk:auth:2.21.45")
+
 	compileOnly("org.projectlombok:lombok")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	annotationProcessor("org.projectlombok:lombok")
