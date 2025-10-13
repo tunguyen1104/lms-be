@@ -9,7 +9,7 @@ import lombok.*;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class UpdateRequest {
+public class UpdateProfileRequest {
     @NotNull(message = "Id is required")
     private Long id;
 

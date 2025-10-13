@@ -95,7 +95,7 @@ public class AuthenticationService {
     public RegisterResponse register(UserRegistrationRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail()) || redisUserRepository.existsByEmail(request.getEmail())) {
-            throw new AppException(ErrorCode.USED_EMAIL);
+            throw new AppException(ErrorCode.USED_EMAIL_USED);
         }
 
         String verificationToken = UUID.randomUUID().toString();

@@ -1,6 +1,6 @@
 package com.project.lms.modules.user.api;
 
-import com.project.lms.modules.user.api.dto.UpdateRequest;
+import com.project.lms.modules.user.api.dto.UpdateProfileRequest;
 import com.project.lms.modules.user.application.UserService;
 import com.project.lms.shared.api.ApiResponse;
 import jakarta.validation.Valid;
@@ -30,7 +30,7 @@ public class UserController {
     }
 
     @PutMapping("/profile")
-    public ResponseEntity<?> updateUser(@RequestBody @Valid UpdateRequest request) {
+    public ResponseEntity<?> updateUser(@RequestBody @Valid UpdateProfileRequest request) {
         var userResponse = userService.updateProfile(request);
         return ResponseEntity.ok(
                 ApiResponse.builder()

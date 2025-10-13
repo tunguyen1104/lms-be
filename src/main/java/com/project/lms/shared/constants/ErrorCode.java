@@ -18,13 +18,15 @@ public enum ErrorCode {
     // Usual error:
     USERNAME_OR_PASSWORD_INCORRECT(1006, "Username or Password Incorrect", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1007, "User Not Found", HttpStatus.NOT_FOUND),
-    USED_EMAIL(1008, "Email already used", HttpStatus.BAD_REQUEST),
+    USED_EMAIL_USED(1008, "Email already used", HttpStatus.BAD_REQUEST),
     ROLE_NOT_FOUND(1009, "Role Not Found", HttpStatus.NOT_FOUND),
     INVALID_REQUEST(1010, "Invalid Request", HttpStatus.BAD_REQUEST),
 
     INVALID_TOKEN_TYPE(1011, "Invalid Token Type", HttpStatus.BAD_REQUEST),
 
     EMAIL_SEND_FAILED(1012, "Email Sent Failed", HttpStatus.BAD_REQUEST),
+
+    CANNOT_CHANGE_SELF(1015, "You cannot modify or disable your own account.", HttpStatus.BAD_REQUEST),
 
     FILE_UPLOAD_FAILED(2000, "Failed to upload file", HttpStatus.INTERNAL_SERVER_ERROR),
     FILE_DELETE_FAILED(2001, "Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR),
