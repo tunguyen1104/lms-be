@@ -57,7 +57,7 @@ public class FileService {
     }
 
     public void deleteFile(String fileUrl) {
-        if (fileUrl == null) throw  new AppException(ErrorCode.FILE_NOT_FOUND);
+        if (fileUrl == null) throw new AppException(ErrorCode.FILE_NOT_FOUND);
         FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
         var isAdmin = userService.getProfile().getRole().equals(UserRole.ADMIN.name());
 

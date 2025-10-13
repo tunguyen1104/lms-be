@@ -105,7 +105,7 @@ public class S3Service {
         }
 
         if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException("File size cannot exceed 5MB");
+            throw new IllegalArgumentException("File size cannot exceed " + (MAX_FILE_SIZE / (1024 * 1024)) + "MB");
         }
 
         String contentType = file.getContentType();
