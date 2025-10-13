@@ -5,6 +5,7 @@ import lombok.*;
 import java.io.Serializable;
 
 @Getter
+@Setter
 public class LogoutRequest implements Serializable {
     private String refreshToken;
 }

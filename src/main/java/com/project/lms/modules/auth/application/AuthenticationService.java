@@ -276,14 +276,14 @@ public class AuthenticationService {
     public Claims verifyRefreshToken(String refreshToken, User user) {
         log.debug("Entering verifyRefreshToken, refreshToken={}", refreshToken);
 
-        if (invalidatedTokenRepository.existsById(refreshToken)) {
-            log.warn("Refresh token has been invalidated: {}", refreshToken);
-            throw new AppException(ErrorCode.TOKEN_REVOKED);
-        }
-
         Claims claims = jwtTokenUtils.extractAllClaims(refreshToken, TokenType.REFRESH_TOKEN);
         if(!claims.getSubject().equals(user.getEmail()) || claims.getExpiration().before(new Date())) {
             throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        if (invalidatedTokenRepository.existsById(claims.getId())) {
+            log.warn("Refresh token has been invalidated: {}", claims.getId());
+            throw new AppException(ErrorCode.TOKEN_REVOKED);
         }
         return claims;
     }
