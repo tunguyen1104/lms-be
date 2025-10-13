@@ -1,6 +1,7 @@
 package com.project.lms.modules.user.api.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 @Getter
@@ -9,7 +10,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UpdateRequest {
-    @NotBlank(message = "Id is required")
+    @NotNull(message = "Id is required")
     private Long id;
 
     @NotBlank(message = "First name is required")

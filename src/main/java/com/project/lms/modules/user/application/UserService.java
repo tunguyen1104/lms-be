@@ -34,13 +34,11 @@ public class UserService implements UserDetailsService {
         return userMapper.toUserResponse(currentUser);
     }
 
-    public User findByIdOrThrow(Long id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-    }
-
     public UserResponse updateProfile(UpdateRequest request) {
-        User user = findByIdOrThrow(request.getId());
+        User user = authenticationFacade.getAuthenticatedUser();
+        if (!user.getId().equals(request.getId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
         user.setFullName(String.format("%s %s", request.getFirstName(), request.getLastName()));
         user.setAvatar(request.getAvatar());
         user.setBio(request.getBio());
