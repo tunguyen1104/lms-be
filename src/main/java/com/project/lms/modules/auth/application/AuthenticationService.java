@@ -7,6 +7,7 @@ import com.project.lms.modules.user.domain.Role;
 import com.project.lms.modules.user.domain.RoleRepository;
 import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.shared.config.ApplicationProperties;
+import com.project.lms.shared.enums.TokenType;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.constants.ErrorCode;
 
@@ -178,5 +179,59 @@ public class AuthenticationService {
         }
 
         log.info("Event: Reset link has been sent to your email, email={}", user.getEmail());
+    }
+
+    public void resetPassword(String secretKey) {
+        log.debug("Entering resetPassword");
+
+        validateResetToken(secretKey);
+    }
+
+    public User validateResetToken(String resetToken) {
+        try {
+            String email = jwtTokenUtils.extractEmail(resetToken, TokenType.RESET_TOKEN);
+
+            User user = userService.loadUserByUsername(email);
+
+            if (!user.isEnabled()) {
+                log.warn("Inactive user attempted password reset, userId={}", user.getId());
+                throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+            }
+
+            // Check if reset token exists in Redis
+            String resetTokenKey = "reset_token:" + user.getId();
+            String storedToken = (String) redisTemplate.opsForValue().get(resetTokenKey);
+            if (storedToken == null || !storedToken.equals(resetToken)) {
+                log.warn("Reset token not found in Redis or mismatch for userId={}", user.getId());
+                throw new AppException(ErrorCode.TOKEN_INVALID);
+            }
+
+            return user;
+        } catch (UsernameNotFoundException exception) {
+            log.debug("User not found during reset token validation", exception);
+            throw new AppException(ErrorCode.USER_NOT_FOUND);
+        }
+    }
+
+    public void changePassword(ChangePasswordRequest request) {
+        log.debug("Entering changePassword");
+
+        var user = validateResetToken(request.getSecretKey());
+        log.debug("Processing password change for userId={}", user.getId());
+
+        // Validate new password confirmation
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            log.warn("Password confirmation mismatch during change, userId={}", user.getId());
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        String resetTokenKey = "reset_token:" + user.getId();
+        redisTemplate.delete(resetTokenKey);
+
+        // Update password
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+        log.info("Event: Password changed successfully, userId={}", user.getId());
+        log.debug("Exiting changePassword");
     }
 }

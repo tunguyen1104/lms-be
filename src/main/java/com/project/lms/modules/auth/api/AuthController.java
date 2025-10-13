@@ -1,5 +1,6 @@
 package com.project.lms.modules.auth.api;
 
+import com.project.lms.modules.auth.api.dto.ChangePasswordRequest;
 import com.project.lms.modules.auth.api.dto.ForgotPasswordRequest;
 import com.project.lms.modules.auth.api.dto.SignInRequest;
 import com.project.lms.modules.auth.api.dto.UserRegistrationRequest;
@@ -58,6 +59,26 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.builder()
                 .status(ApiResponse.Status.SUCCESS)
                 .message("A password reset link has been sent to your email address!")
+                .build());
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody String secretKey) {
+        log.info("Reset password request received");
+        authenticationService.resetPassword(secretKey);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Token validated successfully")
+                .build());
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        log.info("Change password request received");
+        authenticationService.changePassword(request);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Password changed successfully")
                 .build());
     }
 }
