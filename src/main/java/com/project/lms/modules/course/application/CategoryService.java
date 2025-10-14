@@ -77,13 +77,13 @@ public class CategoryService {
 
 
     public void deleteCategory(Long id) {
-        log.info("Deleting category with ID: {}", id);
+        log.info("Deactivating category with ID: {}", id);
 
         Category category = findCategoryByIdOrThrow(id);
         category.setActive(false);
         categoryRepository.save(category);
 
-        log.info("Successfully deleted category with ID: {}", id);
+        log.info("Successfully deactivated category with ID: {}", id);
     }
 
     public PageResponse<List<CategoryResponse>> searchCategories(String keyword, int pageNumber, int pageSize) {
@@ -96,15 +96,7 @@ public class CategoryService {
 
         List<CategoryResponse> categoryResponses = categoryPage.getContent()
                 .stream()
-                .map((Category category) -> CategoryResponse.builder()
-                        .id(category.getId())
-                        .name(category.getName())
-                        .color(category.getColor())
-                        .icon(category.getIcon())
-                        .description(category.getDescription())
-                        .isActive(category.isActive())
-                        .createdAt(category.getCreatedAt())
-                        .build())
+                .map(categoryMapper::toCategoryResponse)
                 .collect(Collectors.toList());
 
         return PageResponse.<List<CategoryResponse>>builder()
