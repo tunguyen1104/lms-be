@@ -35,6 +35,10 @@ public enum ErrorCode {
     INVALID_FILE_TYPE(2004, "Invalid file type", HttpStatus.BAD_REQUEST),
     FILE_NAME_INVALID(2005, "File Name Invalid", HttpStatus.BAD_REQUEST),
 
+    // Category errors:
+    CATEGORY_NOT_FOUND(3001, "Category Not Found", HttpStatus.NOT_FOUND),
+    CATEGORY_NAME_EXISTED(3002, "Category name already exists", HttpStatus.BAD_REQUEST),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;
