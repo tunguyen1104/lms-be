@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -188,18 +189,16 @@ public class CourseService {
     }
 
     private Set<Category> validateAndGetCategories(Set<Long> categoryIds) {
-        Set<Category> categories = categoryRepository.findAllAsSet();
-        Set<Long> existingIds = categories.stream()
+        List<Category> categories = categoryRepository.findAllById(categoryIds);
+        Set<Long> foundIds = categories.stream()
                 .map(Category::getId)
                 .collect(Collectors.toSet());
 
-        for (Long categoryId : categoryIds) {
-            if (!existingIds.contains(categoryId)) {
-                throw new AppException(ErrorCode.CATEGORY_NOT_FOUND);
-            }
+        if (!foundIds.containsAll(categoryIds)) {
+            throw new AppException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
-        return categories;
+        return new HashSet<>(categories);
     }
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
