@@ -11,6 +11,6 @@ public class ChapterRequest {
     @NotBlank(message = "Chapter title is required")
     private String title;
 
-    @NotNull(message = "Chapter title is required")
+    @NotNull(message = "Course ID is required")
     private Long courseId;
 }
