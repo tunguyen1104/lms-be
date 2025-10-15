@@ -15,10 +15,12 @@ public interface CategoryMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "courses", ignore = true)
     Category toCategory(CategoryRequest request);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "courses", ignore = true)
     void updateCategoryFromRequest(CategoryRequest request, @MappingTarget Category category);
 }

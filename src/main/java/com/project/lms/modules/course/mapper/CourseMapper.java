@@ -16,6 +16,9 @@ public interface CourseMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "categories", ignore = true)
     @Mapping(target = "thumbnailUrl",  ignore = true)
+    @Mapping(target = "rating", ignore = true)
+    @Mapping(target = "enrolledCount", ignore = true)
+    @Mapping(target = "chapters", ignore = true)
     Course toEntity(CourseCreationRequest request);
 
     @Mapping(target = "categories", source = "categories", qualifiedByName = "categoriesToCategoryResponses")
@@ -26,6 +29,11 @@ public interface CourseMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "categories", ignore = true)
     @Mapping(target = "thumbnailUrl",  ignore = true)
+    @Mapping(target = "rating", ignore = true)
+    @Mapping(target = "teacherId", ignore = true)
+    @Mapping(target = "teacherName", ignore = true)
+    @Mapping(target = "enrolledCount", ignore = true)
+    @Mapping(target = "chapters", ignore = true)
     void updateEntityFromRequest(CourseUpdateRequest request, @MappingTarget Course course);
 
     @Mapping(target = "categories", source = "categories", qualifiedByName = "categoriesToCategoryResponses")
