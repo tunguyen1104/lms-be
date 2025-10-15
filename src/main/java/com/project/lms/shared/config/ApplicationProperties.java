@@ -39,6 +39,7 @@ public class ApplicationProperties {
             private String path = "uploads/";
             private String avatarFolder = "avatars/";
             private String maxSize = "10MB";
+            private String thumbnailFolder = "thumbnails/";
         }
     }
 

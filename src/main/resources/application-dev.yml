@@ -71,6 +71,7 @@ app:
       path: ${FILE_STORAGE_PATH:uploads/}
       avatar-folder: ${AVATAR_FOLDER:avatars/}
       max-size: ${MAX_FILE_SIZE:10MB}
+      thumbnail-folder: ${THUMBNAIL_FOLDER:thumbnail/}
   
   email:
     from: ${EMAIL_FROM:noreply@example.com}
