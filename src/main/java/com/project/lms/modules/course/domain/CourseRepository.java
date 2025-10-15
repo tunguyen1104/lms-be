@@ -1,19 +1,41 @@
 package com.project.lms.modules.course.domain;
 
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.UUID;
 
 @Repository
-public interface CourseRepository extends JpaRepository<Course, UUID> {
-    
-    @Query("SELECT c FROM Course c WHERE c.instructorId = :instructorId")
-    List<Course> findByInstructorId(@Param("instructorId") Long instructorId);
-    
-    @Query("SELECT c FROM Course c WHERE c.status = :status")
-    List<Course> findByStatus(@Param("status") CourseStatus status);
+public interface CourseRepository extends JpaRepository<Course, Long> {
+
+    @Query("SELECT c FROM Course c LEFT JOIN c.categories category WHERE" +
+            "(:keyword IS NULL OR :keyword = '' OR " +
+            "LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(c.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
+            "(:status IS NULL OR c.status = :status) AND " +
+            "(:difficulty IS NULL OR :difficulty = '' OR c.difficulty = :difficulty) AND " +
+            "(:teacherId IS NULL OR c.teacherId = :teacherId) AND " +
+            "(:categoryId IS NULL OR category.Id = :categoryId)")
+    Page<Course> searchCourses(@Param("keyword") String keyword,
+                               @Param("status") CourseStatus status,
+                               @Param("difficulty") Difficulty difficulty,
+                               @Param("teacherId") Long teacherId,
+                               @Param("categoryId") Long categoryId,
+                               Pageable pageable);
+
+    boolean existsByTitle(String title);
+
+    @Query("SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END FROM Course c WHERE c.title = :title AND c.Id != :courseId")
+    boolean existsByTitleAndIdNot(@Param("title") String title, @Param("courseId") Long courseId);
+
+    @Query("SELECT c FROM Course c WHERE c.status = 'PUBLISHED' ORDER BY c.rating DESC")
+    List<Course> findTopRatedCourses(Pageable pageable);
+
+    @Query("SELECT c FROM Course c WHERE c.teacherId = :teacherId")
+    Page<Course> findByTeacherId(@Param("teacherId") Long teacherId, Pageable pageable);
 }

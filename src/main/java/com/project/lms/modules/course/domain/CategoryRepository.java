@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Set;
+
 @Repository
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
@@ -21,4 +23,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
            "LOWER(c.description) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
            "ORDER BY c.name ASC")
     Page<Category> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+
+    @Query("SELECT c FROM Category c")
+    Set<Category> findAllAsSet();
 }
