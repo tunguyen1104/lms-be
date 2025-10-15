@@ -1,18 +1,218 @@
 package com.project.lms.modules.course.application;
 
-import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.course.api.dto.CourseCreationRequest;
+import com.project.lms.modules.course.api.dto.CourseResponse;
+import com.project.lms.modules.course.api.dto.CourseResponsePreview;
+import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
+import com.project.lms.modules.course.domain.*;
+import com.project.lms.modules.course.mapper.CourseMapper;
+import com.project.lms.modules.file.application.FileService;
+import com.project.lms.modules.user.domain.User;
+import com.project.lms.modules.user.domain.UserRepository;
+import com.project.lms.modules.user.domain.UserRole;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.enums.DefaultUrl;
+import com.project.lms.shared.exceptions.AppException;
+import com.project.lms.shared.utils.AuthenticationFacade;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import lombok.extern.slf4j.Slf4j;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
-@Slf4j
+@Log4j2
 public class CourseService {
-    
-    CourseRepository courseRepository;
 
+    CourseRepository courseRepository;
+    CategoryRepository categoryRepository;
+    CourseMapper courseMapper;
+    UserRepository userRepository;
+    AuthenticationFacade authenticationFacade;
+    FileService fileService;
+
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @Transactional
+    public CourseResponsePreview createCourse(CourseCreationRequest request, MultipartFile file) {
+        log.info("Creating new course: {}", request.getTitle());
+
+        // Check if title already exists
+        if (courseRepository.existsByTitle(request.getTitle())) {
+            throw new AppException(ErrorCode.COURSE_TITLE_EXISTED);
+        }
+
+        userRepository.findById(request.getTeacherId())
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+
+        // handle thumbnail
+        String thumbnailUrl = DefaultUrl.COURSE_THUMBNAIL.getURL();
+        if (file != null && !file.isEmpty()) {
+            thumbnailUrl = fileService.uploadThumbnailCourse(file);
+        }
+
+        // Map request to entity
+        Course course = courseMapper.toEntity(request);
+        course.setThumbnailUrl(thumbnailUrl);
+
+        // Set categories if provided
+        if (request.getCategoryIds() != null && !request.getCategoryIds().isEmpty()) {
+            Set<Category> categories = validateAndGetCategories(request.getCategoryIds());
+            course.setCategories(categories);
+        }
+
+        // Save course
+        Course savedCourse = courseRepository.save(course);
+
+        log.info("Course created successfully with ID: {}", savedCourse.getId());
+        return courseMapper.toCoursePreviewResponse(savedCourse);
+    }
+
+    private void checkCoursePermission(Course course) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
+        boolean isOwner = isAdmin || course.getTeacherId().equals(user.getId());
+
+        if (!isOwner) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @Transactional
+    public CourseResponse updateCourse(Long id, CourseUpdateRequest request, MultipartFile file) {
+        log.info("Updating course {}: {}", id, request.getTitle());
+
+        Course existingCourse = courseRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        this.checkCoursePermission(existingCourse);
+
+        // Check if title already exists (excluding current course)
+        if (!existingCourse.getTitle().equals(request.getTitle()) &&
+                courseRepository.existsByTitleAndIdNot(request.getTitle(), id)) {
+            throw new AppException(ErrorCode.COURSE_TITLE_EXISTED);
+        }
+
+        // handle thumbnail
+        this.handleThumbnailUpdate(existingCourse, file);
+
+        // Update entity from request
+        courseMapper.updateEntityFromRequest(request, existingCourse);
+
+        // Update categories if provided
+        if (request.getCategoryIds() != null) {
+            if (request.getCategoryIds().isEmpty()) {
+                existingCourse.getCategories().clear();
+            } else {
+                Set<Category> categories = validateAndGetCategories(request.getCategoryIds());
+                existingCourse.setCategories(categories);
+            }
+        }
+
+        // Save updated course
+        Course updatedCourse = courseRepository.save(existingCourse);
+
+        // Convert to response and set teacher name
+        CourseResponse response = courseMapper.toResponse(updatedCourse);
+
+        log.info("Course updated successfully: {}", id);
+        return response;
+    }
+
+    private void handleThumbnailUpdate(Course course, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return;
+        }
+        if (course.getThumbnailUrl() != null && !course.getThumbnailUrl().isEmpty()) {
+            fileService.deleteFile(course.getThumbnailUrl());
+            log.info("Deleted old thumbnail for course {}", course.getId());
+        }
+
+        String newThumbnailUrl = fileService.uploadThumbnailCourse(file);
+        course.setThumbnailUrl(newThumbnailUrl);
+        log.info("Uploaded new thumbnail for course {}: {}", course.getId(), newThumbnailUrl);
+    }
+
+
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @Transactional
+    public void deleteCourse(Long id) {
+        log.info("Disable course: {}", id);
+
+        Course course = courseRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        this.checkCoursePermission(course);
+        course.setStatus(CourseStatus.DRAFT);
+        courseRepository.save(course);
+        log.info("Course disable successfully: {}", id);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CourseResponse> searchCourses(String keyword, CourseStatus status, Difficulty difficulty, Long teacherId, Long categoryId, int pageNumber, int pageSize) {
+        log.info("Searching courses with keyword: {}, status: {}, difficulty: {}, teacherId: {}", keyword, status, difficulty, teacherId);
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
+        Page<Course> coursePage;
+        User user = authenticationFacade.getAuthenticatedUser();
+        if(user.getRole().getName().equals(UserRole.ADMIN.name())) {
+            coursePage = courseRepository.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageable);
+        } else {
+            coursePage = courseRepository.searchCourses(keyword, CourseStatus.PUBLISHED, difficulty, teacherId, categoryId, pageable);
+        }
+        return coursePage.map(courseMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseResponse> getTopRatedCourses(int limit) {
+        log.info("Retrieving top {} rated courses", limit);
+
+        Pageable pageable = PageRequest.of(0, limit);
+        List<Course> courses = courseRepository.findTopRatedCourses(pageable);
+
+        return courses.stream()
+                .map(courseMapper::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    private Set<Category> validateAndGetCategories(Set<Long> categoryIds) {
+        List<Category> categories = categoryRepository.findAllById(categoryIds);
+        Set<Long> foundIds = categories.stream()
+                .map(Category::getId)
+                .collect(Collectors.toSet());
+
+        if (!foundIds.containsAll(categoryIds)) {
+            throw new AppException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+
+        return new HashSet<>(categories);
+    }
+
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public Page<CourseResponse> getMyCourses(int pageNumber, int pageSize) {
+        User user = authenticationFacade.getAuthenticatedUser();
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
+        Page<Course> coursePage = null;
+        if(user.getRole().getName().equals(UserRole.TEACHER.name())) {
+            coursePage = courseRepository.findByTeacherId(user.getId(), pageable);
+        } else {
+            // if is student -> get all course registered
+        }
+
+        return coursePage.map(courseMapper::toResponse);
+    }
 }

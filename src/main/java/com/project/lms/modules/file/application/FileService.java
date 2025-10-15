@@ -43,6 +43,14 @@ public class FileService {
         return file;
     }
 
+    public String uploadThumbnailCourse(MultipartFile uploadFile) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        log.info("Request to upload thumbnail for user ID: {}", user.getId());
+
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getThumbnailFolder());
+        return file.getUrl();
+    }
+
     public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder) {
         FileManagement fileManagement = s3Service.uploadFile(uploadedFile, user.getId(), folder);
         fileManagement.setUploadedBy(user);

@@ -1,10 +1,13 @@
 package com.project.lms.modules.course.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.project.lms.shared.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "tbl_courses")
@@ -23,7 +26,8 @@ public class Course extends BaseEntity {
     private BigDecimal price;
     private Float rating;
 
-    private Long instructorId;
+    private String teacherName;
+    private Long teacherId;
 
     @Transient
     private Integer enrolledCount = 0;
@@ -31,4 +35,12 @@ public class Course extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private CourseStatus status;
 
+    @ManyToMany
+    @JoinTable(
+            name = "tbl_course_categories",
+            joinColumns = @JoinColumn(name = "course_id"),
+            inverseJoinColumns = @JoinColumn(name = "category_id")
+    )
+    @JsonIgnore
+    private Set<Category> categories = new HashSet<>();
 }
