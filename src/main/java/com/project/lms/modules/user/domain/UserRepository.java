@@ -15,6 +15,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
-    @Query("select u from User u where u.email=:email AND u.Id != :id")
+    @Query("select u from User u where u.email=:email AND u.id != :id")
     Optional<User> findUserByEmailAndIdNot(@Param("email") String email, @Param("id") Long id);
 }

@@ -1,0 +1,79 @@
+package com.project.lms.modules.course.application;
+
+import com.project.lms.modules.course.api.dto.ChapterRequest;
+import com.project.lms.modules.course.api.dto.ChapterResponse;
+import com.project.lms.modules.course.domain.Chapter;
+import com.project.lms.modules.course.domain.ChapterRepository;
+import com.project.lms.modules.course.domain.Course;
+import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.course.mapper.ChapterMapper;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.exceptions.AppException;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@RequiredArgsConstructor
+@Log4j2
+@Transactional
+public class ChapterService {
+    
+    ChapterRepository chapterRepository;
+    CourseRepository courseRepository;
+    ChapterMapper chapterMapper;
+
+    public ChapterResponse createChapter(ChapterRequest chapterRequest) {
+        log.info("Creating new chapter: {}", chapterRequest.getTitle());
+
+        Course course = courseRepository.findById(chapterRequest.getCourseId())
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        if (chapterRepository.existsByTitleAndCourseId(chapterRequest.getTitle(), course.getId())) {
+            throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
+        }
+
+        Integer nextOrder = chapterRepository.findNextOrderIndexChapterByCourseId(course.getId());
+
+        Chapter chapter = chapterMapper.toEntity(chapterRequest);
+        chapter.setCourse(course);
+        chapter.setOrderIndex(nextOrder);
+        Chapter savedChapter = chapterRepository.save(chapter);
+        
+        log.info("Chapter created successfully with ID: {}", savedChapter.getId());
+        return chapterMapper.toChapterResponse(savedChapter);
+    }
+
+    public ChapterResponse updateChapter(Long chapterId, ChapterRequest chapterRequest) {
+        log.info("Updating chapter {}: {}", chapterId, chapterRequest.getTitle());
+        
+        Chapter existingChapter = chapterRepository.findById(chapterId)
+                .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
+
+        if (!existingChapter.getTitle().equals(chapterRequest.getTitle()) &&
+            chapterRepository.existsByTitleAndCourseId(chapterRequest.getTitle(), chapterRequest.getCourseId())) {
+            throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
+        }
+        
+        existingChapter.setTitle(chapterRequest.getTitle());
+        
+        Chapter updatedChapter = chapterRepository.save(existingChapter);
+        
+        log.info("Chapter updated successfully: {}", chapterId);
+        return chapterMapper.toChapterResponse(updatedChapter);
+    }
+
+    public void deleteChapter(Long id) {
+        log.info("Deleting chapter: {}", id);
+        
+        Chapter chapter = chapterRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
+
+        chapterRepository.delete(chapter);
+        log.info("Chapter deleted successfully: {}", id);
+    }
+}

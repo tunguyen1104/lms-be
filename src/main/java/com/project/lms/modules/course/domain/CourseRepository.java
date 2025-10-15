@@ -20,7 +20,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             "(:status IS NULL OR c.status = :status) AND " +
             "(:difficulty IS NULL OR :difficulty = '' OR c.difficulty = :difficulty) AND " +
             "(:teacherId IS NULL OR c.teacherId = :teacherId) AND " +
-            "(:categoryId IS NULL OR category.Id = :categoryId)")
+            "(:categoryId IS NULL OR category.id = :categoryId)")
     Page<Course> searchCourses(@Param("keyword") String keyword,
                                @Param("status") CourseStatus status,
                                @Param("difficulty") Difficulty difficulty,
@@ -30,7 +30,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     boolean existsByTitle(String title);
 
-    @Query("SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END FROM Course c WHERE c.title = :title AND c.Id != :courseId")
+    @Query("SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END FROM Course c WHERE c.title = :title AND c.id != :courseId")
     boolean existsByTitleAndIdNot(@Param("title") String title, @Param("courseId") Long courseId);
 
     @Query("SELECT c FROM Course c WHERE c.status = 'PUBLISHED' ORDER BY c.rating DESC")
