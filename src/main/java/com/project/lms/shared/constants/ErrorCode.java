@@ -39,6 +39,16 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND(3001, "Category Not Found", HttpStatus.NOT_FOUND),
     CATEGORY_NAME_EXISTED(3002, "Category name already exists", HttpStatus.BAD_REQUEST),
 
+    // Course errors:
+    COURSE_NOT_FOUND(4001, "Course Not Found", HttpStatus.NOT_FOUND),
+    COURSE_TITLE_EXISTED(4002, "Course title already exists", HttpStatus.BAD_REQUEST),
+    COURSE_ACCESS_DENIED(4003, "Access denied to this course", HttpStatus.FORBIDDEN),
+    INVALID_COURSE_STATUS(4004, "Invalid course status", HttpStatus.BAD_REQUEST),
+    COURSE_ALREADY_PUBLISHED(4005, "Course is already published", HttpStatus.BAD_REQUEST),
+    COURSE_CANNOT_DELETE_PUBLISHED(4006, "Cannot delete published course with enrollments", HttpStatus.BAD_REQUEST),
+    TEACHER_NOT_FOUND(4007, "Teacher not found", HttpStatus.NOT_FOUND),
+    USER_NOT_ENROLLED(4008, "User is not enrolled in this course", HttpStatus.FORBIDDEN),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;
