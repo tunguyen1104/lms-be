@@ -36,11 +36,19 @@ public class FileService {
         User user = authenticationFacade.getAuthenticatedUser();
         log.info("Request to upload avatar for user ID: {}", user.getId());
 
-        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder());
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getThumbnailFolder());
         // Update user's avatar URL in database
         userService.updateUserAvatar(user.getId(), file.getUrl());
 
         return file;
+    }
+
+    public String uploadThumbnailCourse(MultipartFile uploadFile) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        log.info("Request to upload thumbnail for user ID: {}", user.getId());
+
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder());
+        return file.getUrl();
     }
 
     public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder) {
