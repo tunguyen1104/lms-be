@@ -36,7 +36,7 @@ public class FileService {
         User user = authenticationFacade.getAuthenticatedUser();
         log.info("Request to upload avatar for user ID: {}", user.getId());
 
-        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getThumbnailFolder());
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder());
         // Update user's avatar URL in database
         userService.updateUserAvatar(user.getId(), file.getUrl());
 
@@ -47,7 +47,7 @@ public class FileService {
         User user = authenticationFacade.getAuthenticatedUser();
         log.info("Request to upload thumbnail for user ID: {}", user.getId());
 
-        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder());
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getThumbnailFolder());
         return file.getUrl();
     }
 
