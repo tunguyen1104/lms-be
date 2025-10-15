@@ -1,12 +1,24 @@
 package com.project.lms.modules.course.api;
 
+import com.project.lms.modules.course.api.dto.CourseCreationRequest;
+import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
+import com.project.lms.modules.course.application.CourseService;
+import com.project.lms.modules.course.domain.CourseStatus;
+import com.project.lms.modules.course.domain.Difficulty;
+import com.project.lms.shared.api.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/courses")
@@ -15,4 +27,125 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 @Tag(name = "Course Management", description = "APIs for managing courses")
 public class CourseController {
+    CourseService  courseService;
+
+    @Operation(summary = "Create new course", description = "Create a new course (Admin/Teacher only)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> createCourse(@Valid @RequestBody CourseCreationRequest request,
+                                          @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail) {
+        log.info("Request to create course: {}", request.getTitle());
+
+        var courseResponse = courseService.createCourse(request, thumbnail);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(courseResponse)
+                        .message("Course created successfully")
+                        .build()
+        );
+    }
+
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @Operation(
+            summary = "Update a course",
+            description = "Update a course’s information. If a new thumbnail is provided, it will replace the old one."
+    )
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> updateCourse(
+            @PathVariable @NotNull Long id,
+            @Valid @RequestBody CourseUpdateRequest request,
+            @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail) {
+        log.info("Request to update course {}: {}", id, request.getTitle());
+
+        var courseResponse = courseService.updateCourse(id, request, thumbnail);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(courseResponse)
+                        .message("Course updated successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Delete course", description = "Delete a course (Admin/Teacher only)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteCourse(@PathVariable @NotNull Long id) {
+        log.info("Request to delete course: {}", id);
+        courseService.deleteCourse(id);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Course deleted successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Search courses", description = "Search courses with filters and pagination")
+    @GetMapping("/search")
+    public ResponseEntity<?> searchCourses(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) CourseStatus status,
+            @RequestParam(required = false) Difficulty difficulty,
+            @RequestParam(required = false) Long teacherId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(defaultValue = "1", required = false) int pageNumber,
+            @RequestParam(defaultValue = "20", required = false) int pageSize) {
+
+        log.info("Request to search courses with filters - keyword: {}, status: {}, difficulty: {}, teacherId: {}, categoryId: {}",
+                keyword, status, difficulty, teacherId, categoryId);
+
+        var courses = courseService.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageNumber, pageSize);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(courses)
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Get top-rated courses", description = "Retrieve top-rated courses")
+    @GetMapping("/top-rated")
+    public ResponseEntity<?> getTopRatedCourses(
+            @RequestParam(defaultValue = "10", required = false) int limit) {
+        log.info("Request to get top {} rated courses", limit);
+
+        var courses = courseService.getTopRatedCourses(limit);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(courses)
+                        .build()
+        );
+    }
+
+    @Operation(
+            summary = "Get my courses",
+            description = """
+        Retrieve the list of courses of the currently authenticated user.
+        - If the user has the role **TEACHER** → return the courses created by this teacher.
+        - If the user has the role **STUDENT** → return the courses that the student has registered for.
+        Pagination is supported.
+        """
+    )
+    @GetMapping("/my-courses")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> getMyCourses(
+            @RequestParam(defaultValue = "1") int pageNumber,
+            @RequestParam(defaultValue = "20") int pageSize) {
+
+        var courses = courseService.getMyCourses(pageNumber, pageSize);
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(courses)
+                        .build()
+        );
+    }
 }
