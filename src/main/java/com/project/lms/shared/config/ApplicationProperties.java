@@ -38,8 +38,9 @@ public class ApplicationProperties {
         public static class Storage {
             private String path = "uploads/";
             private String avatarFolder = "avatars/";
-            private String maxSize = "10MB";
             private String thumbnailFolder = "thumbnails/";
+            private String materialFolder = "materials/";
+            private String maxSize = "10MB";
         }
     }
 
