@@ -12,6 +12,7 @@ public interface ChapterMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "course", ignore = true)
     Chapter toEntity(ChapterRequest chapterRequest);
 
     ChapterResponse toChapterResponse(Chapter chapter);

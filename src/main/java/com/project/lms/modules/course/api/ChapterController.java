@@ -1,6 +1,7 @@
 package com.project.lms.modules.course.api;
 
 import com.project.lms.modules.course.api.dto.ChapterRequest;
+import com.project.lms.modules.course.api.dto.DeleteChapterRequest;
 import com.project.lms.modules.course.application.ChapterService;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -61,10 +62,10 @@ public class ChapterController {
     
     @Operation(summary = "Delete chapter", description = "Delete a chapter (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteChapter(@PathVariable @NotNull Long id) {
-        log.info("Request to delete chapter: {}", id);
-        chapterService.deleteChapter(id);
+    @DeleteMapping("/delete")
+    public ResponseEntity<?> deleteChapter(@Valid @RequestBody DeleteChapterRequest deleteChapterRequest) {
+        log.info("Request to delete chapter: {}", deleteChapterRequest.getChapterId());
+        chapterService.deleteChapter(deleteChapterRequest);
         
         return ResponseEntity.ok(
                 ApiResponse.builder()

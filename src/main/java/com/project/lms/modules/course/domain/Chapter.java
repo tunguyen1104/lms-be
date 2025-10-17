@@ -4,6 +4,9 @@ import com.project.lms.shared.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "tbl_chapters")
 @Getter
@@ -18,4 +21,7 @@ public class Chapter extends BaseEntity {
     @ManyToOne
     @JoinColumn(name = "course_id",  nullable = false)
     private Course course;
+
+    @OneToMany(mappedBy = "chapter", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Lesson> lessons = new ArrayList<>();
 }
