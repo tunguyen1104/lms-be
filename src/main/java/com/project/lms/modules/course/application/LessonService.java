@@ -3,11 +3,14 @@ package com.project.lms.modules.course.application;
 import com.project.lms.modules.course.api.dto.DeleteLessonRequest;
 import com.project.lms.modules.course.api.dto.LessonRequest;
 import com.project.lms.modules.course.api.dto.LessonResponse;
-import com.project.lms.modules.course.domain.Chapter;
-import com.project.lms.modules.course.domain.ChapterRepository;
-import com.project.lms.modules.course.domain.Lesson;
-import com.project.lms.modules.course.domain.LessonRepository;
+import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.LessonMapper;
+import com.project.lms.modules.file.api.dto.FileDownloadResponse;
+import com.project.lms.modules.file.application.FileService;
+import com.project.lms.modules.file.api.dto.FileResponse;
+import com.project.lms.modules.file.domain.FileManagement;
+import com.project.lms.modules.file.domain.FileRepository;
+import com.project.lms.modules.file.mapper.FileMapper;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
 import lombok.AccessLevel;
@@ -18,6 +21,10 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -28,6 +35,10 @@ public class LessonService {
     LessonRepository lessonRepository;
     ChapterRepository chapterRepository;
     LessonMapper lessonMapper;
+    FileService fileService;
+    FileRepository fileRepository;
+    LessonMaterialRepository lessonMaterialRepository;
+    FileMapper fileMapper;
 
     @Transactional
     public LessonResponse createLesson(Long chapterId, LessonRequest lessonRequest) {
@@ -104,19 +115,51 @@ public class LessonService {
         log.info("Deleting lesson '{}' (order: {}) from chapter ID: {}", lessonTitle, deletedOrderIndex, deleteLessonRequest.getChapterId());
 
         try {
+            deleteLessonMaterials(deleteLessonRequest.getLessonId());
             // Delete the lesson
             lessonRepository.delete(lesson);
             log.info("Lesson '{}' (ID: {}) deleted successfully", lessonTitle, deleteLessonRequest.getLessonId());
             
             // Reorder remaining lessons in the same chapter
             reorderLessonsAfterDeletion(deleteLessonRequest.getChapterId(), deletedOrderIndex);
-            
+
         } catch (OptimisticLockingFailureException e) {
             log.warn("Concurrency conflict while deleting lesson with ID '{}'. "
                             + "It may have been modified by another user.",
                     deleteLessonRequest.getLessonId(), e);
             throw new AppException(ErrorCode.CONFLICT);
         }
+    }
+
+    @Transactional
+    public void deleteLessonMaterials(Long lessonId) {
+        log.info("Deleting all materials for lesson ID: {}", lessonId);
+        // Get all materials for this lesson
+        List<LessonMaterial> lessonMaterials = lessonMaterialRepository.findByLessonIdWithFile(lessonId);
+
+        if (lessonMaterials.isEmpty()) {
+            log.info("No materials found for lesson ID: {}", lessonId);
+            return;
+        }
+
+        log.info("Found {} material(s) to delete for lesson ID: {}", lessonMaterials.size(), lessonId);
+
+        // Delete each file from storage and database
+        for (LessonMaterial lessonMaterial : lessonMaterials) {
+            FileManagement file = lessonMaterial.getFile();
+            try {
+                // Delete file from storage (S3)
+                fileService.deleteFile(file.getUrl(), false);
+                log.debug("Deleted file from storage: {} (ID: {})", file.getName(), file.getId());
+            } catch (Exception e) {
+                log.error("Failed to delete file from storage: {} (ID: {}). Error: {}",
+                        file.getName(), file.getId(), e.getMessage(), e);
+                // Continue deleting other files even if one fails
+            }
+        }
+        // Delete all LessonMaterial entities (triggers cascade for FileManagement)
+        lessonMaterialRepository.deleteAll(lessonMaterials);
+        log.info("All materials deleted successfully for lesson ID: {}", lessonId);
     }
 
     private void reorderLessonsAfterDeletion(Long chapterId, Integer deletedOrderIndex) {
@@ -136,5 +179,82 @@ public class LessonService {
         } else {
             log.info("No lessons to reorder in chapter {}", chapterId);
         }
+    }
+
+    @Transactional
+    public FileResponse uploadLessonMaterial(Long lessonId, MultipartFile file) {
+        log.info("Uploading material for lesson ID: {}", lessonId);
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        FileResponse fileResponse = fileService.uploadLessonMaterial(file, lessonId);
+
+        // Link file to lesson through intermediate table
+        FileManagement fileManagement = fileRepository.findByUrl(fileResponse.getUrl())
+                .orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
+        LessonMaterial lessonMaterial = LessonMaterial.builder()
+                .lesson(lesson)
+                .file(fileManagement)
+                .build();
+        
+        lessonMaterialRepository.save(lessonMaterial);
+        
+        log.info("Material uploaded successfully for lesson ID: {} with file URL: {}", lessonId, fileResponse.getUrl());
+        return fileResponse;
+    }
+
+    public List<FileResponse> getLessonMaterials(Long lessonId) {
+        log.info("Fetching materials for lesson ID: {}", lessonId);
+
+        lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        List<LessonMaterial> lessonMaterials = lessonMaterialRepository.findByLessonIdWithFile(lessonId);
+        
+        log.info("Found {} material(s) for lesson ID: {}", lessonMaterials.size(), lessonId);
+        return lessonMaterials.stream()
+                .map(lessonMaterial -> {
+                    FileManagement file = lessonMaterial.getFile();
+                    return fileMapper.toFileResponse(file);
+                })
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void deleteLessonMaterial(Long lessonId, String fileId) {
+        log.info("Deleting material {} from lesson ID: {}", fileId, lessonId);
+
+        LessonMaterial lessonMaterial = lessonMaterialRepository.findByLessonIdWithFileId(lessonId, fileId)
+                .orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
+
+        FileManagement file = lessonMaterial.getFile();
+        try {
+            fileService.deleteFile(file.getUrl(), false);
+        } catch (Exception e) {
+            log.error("Failed to delete file from storage: {} (ID: {}). Error: {}",
+                    file.getName(), file.getId(), e.getMessage(), e);
+            throw new AppException(ErrorCode.FILE_DELETE_FAILED);
+        }
+
+        lessonMaterialRepository.delete(lessonMaterial);
+        
+        log.info("Material {} deleted successfully from lesson ID: {}", fileId, lessonId);
+    }
+
+    public FileDownloadResponse downloadLessonMaterial(Long lessonId, String fileId) {
+        log.info("Downloading material {} from lesson ID: {}", fileId, lessonId);
+
+        lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        LessonMaterial lessonMaterial = lessonMaterialRepository.findByLessonIdWithFileId(lessonId, fileId)
+                .orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
+        
+        FileManagement file = lessonMaterial.getFile();
+        
+        // Download file from storage
+        log.info("Downloading file: {} (ID: {}) for lesson ID: {}", file.getName(), file.getId(), lessonId);
+        return fileService.downloadFile(file.getUrl());
     }
 }

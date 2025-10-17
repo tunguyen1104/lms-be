@@ -3,6 +3,8 @@ package com.project.lms.modules.course.api;
 import com.project.lms.modules.course.api.dto.DeleteLessonRequest;
 import com.project.lms.modules.course.api.dto.LessonRequest;
 import com.project.lms.modules.course.application.LessonService;
+import com.project.lms.modules.file.api.dto.FileDownloadResponse;
+import com.project.lms.modules.file.api.dto.FileResponse;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,9 +14,14 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/lessons")
@@ -76,5 +83,73 @@ public class LessonController {
                         .message("Lesson deleted successfully")
                         .build()
         );
+    }
+
+    @Operation(summary = "Upload lesson material", description = "Upload a material/document for a lesson (Admin/Teacher only)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PostMapping("/{lessonId}/materials")
+    public ResponseEntity<ApiResponse<FileResponse>> uploadLessonMaterial(
+            @PathVariable Long lessonId,
+            @RequestParam("file") MultipartFile file) {
+        
+        log.info("Request to upload material for lesson ID: {}", lessonId);
+        FileResponse fileResponse = lessonService.uploadLessonMaterial(lessonId, file);
+        
+        return ResponseEntity.ok(
+                ApiResponse.<FileResponse>builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Material uploaded successfully")
+                        .data(fileResponse)
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Get lesson materials", description = "Get all materials for a lesson")
+    @GetMapping("/{lessonId}/materials")
+    public ResponseEntity<ApiResponse<List<FileResponse>>> getLessonMaterials(@PathVariable Long lessonId) {
+        
+        log.info("Request to get materials for lesson ID: {}", lessonId);
+        List<FileResponse> materials = lessonService.getLessonMaterials(lessonId);
+        
+        return ResponseEntity.ok(
+                ApiResponse.<List<FileResponse>>builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Materials retrieved successfully")
+                        .data(materials)
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Delete lesson material", description = "Delete a material from a lesson (Admin/Teacher only)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @DeleteMapping("/{lessonId}/materials/{fileId}")
+    public ResponseEntity<ApiResponse<Void>> deleteLessonMaterial(
+            @PathVariable Long lessonId,
+            @PathVariable String fileId) {
+        
+        log.info("Request to delete material {} from lesson ID: {}", fileId, lessonId);
+        lessonService.deleteLessonMaterial(lessonId, fileId);
+        
+        return ResponseEntity.ok(
+                ApiResponse.<Void>builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Material deleted successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Download lesson material", description = "Download a material/document from a lesson")
+    @GetMapping("/{lessonId}/materials/{fileId}/download")
+    public ResponseEntity<byte[]> downloadLessonMaterial(
+            @PathVariable Long lessonId,
+            @PathVariable String fileId) {
+        
+        log.info("Request to download material {} from lesson ID: {}", fileId, lessonId);
+        FileDownloadResponse fileDownload = lessonService.downloadLessonMaterial(lessonId, fileId);
+        
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(fileDownload.getContentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileDownload.getFileName() + "\"")
+                .body(fileDownload.getContent());
     }
 }

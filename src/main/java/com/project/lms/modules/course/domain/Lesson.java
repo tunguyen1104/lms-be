@@ -4,6 +4,9 @@ import com.project.lms.shared.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "tbl_lessons")
 @Getter
@@ -34,6 +37,9 @@ public class Lesson extends BaseEntity {
     @ManyToOne
     @JoinColumn(name = "chapter_id")
     private Chapter chapter;
+
+    @OneToMany(mappedBy = "lesson")
+    private Set<LessonMaterial> lessonMaterials = new HashSet<>();
 
     public enum Type {
         VIDEO,

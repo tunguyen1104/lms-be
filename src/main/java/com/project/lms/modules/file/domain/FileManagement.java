@@ -24,5 +24,6 @@ public class FileManagement {
     private String url;
 
     @ManyToOne
+    @JoinColumn(name = "uploaded_by_user_id")
     User uploadedBy;
 }

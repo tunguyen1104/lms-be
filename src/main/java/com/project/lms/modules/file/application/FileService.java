@@ -51,6 +51,13 @@ public class FileService {
         return file.getUrl();
     }
 
+    public FileResponse uploadLessonMaterial(MultipartFile uploadFile, Long lessonId) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        log.info("Request to upload lesson material for lesson ID: {} by user ID: {}", lessonId, user.getId());
+
+        return this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getMaterialFolder());
+    }
+
     public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder) {
         FileManagement fileManagement = s3Service.uploadFile(uploadedFile, user.getId(), folder);
         fileManagement.setUploadedBy(user);
@@ -64,21 +71,26 @@ public class FileService {
         return new FileDownloadResponse(fileContent, fileManagement.getName(), fileManagement.getContentType());
     }
 
-    public void deleteFile(String fileUrl) {
-        if (fileUrl == null) throw new AppException(ErrorCode.FILE_NOT_FOUND);
+    public void deleteFile(String fileUrl, boolean deleteFileManagement) {
         FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
-        var isAdmin = userService.getProfile().getRole().equals(UserRole.ADMIN.name());
-
-        // Allow admin to delete any file, others can only delete their own files
-        String email =  authenticationFacade.getAuthenticatedUser().getEmail();
-        if (!isAdmin && !fileManagement.getUploadedBy().getEmail().equals(email)) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-
-        // Delete file relate in all table
+        this.checkPermission(fileManagement);
 
         s3Service.deleteFile(fileManagement.getPath());
-        fileRepository.delete(fileManagement);
+        if (deleteFileManagement) {fileRepository.delete(fileManagement);}
+    }
+
+    public void checkPermission(FileManagement fileManagement) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
+
+        // Allow admin to delete any file, others can only delete their own files
+        if (!isAdmin && !fileManagement.getUploadedBy().getEmail().equals(user.getEmail())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    public void deleteFile(String fileUrl) {
+        this.deleteFile(fileUrl, true);
     }
 
     private Long extractUserIdFromFileName(String fileName) {
