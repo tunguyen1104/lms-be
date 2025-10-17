@@ -51,6 +51,13 @@ public class FileService {
         return file.getUrl();
     }
 
+    public FileResponse uploadLessonMaterial(MultipartFile uploadFile, Long lessonId) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        log.info("Request to upload lesson material for lesson ID: {} by user ID: {}", lessonId, user.getId());
+
+        return this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getMaterialFolder());
+    }
+
     public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder) {
         FileManagement fileManagement = s3Service.uploadFile(uploadedFile, user.getId(), folder);
         fileManagement.setUploadedBy(user);
