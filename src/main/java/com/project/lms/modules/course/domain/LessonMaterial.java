@@ -21,7 +21,7 @@ public class LessonMaterial {
     @JoinColumn(name = "lesson_id", nullable = false)
     private Lesson lesson;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @OneToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.REMOVE, orphanRemoval = true)
     @JoinColumn(name = "file_id", nullable = false, unique = true)
     private FileManagement file;
 }

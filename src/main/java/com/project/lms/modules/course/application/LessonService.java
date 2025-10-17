@@ -115,17 +115,13 @@ public class LessonService {
         log.info("Deleting lesson '{}' (order: {}) from chapter ID: {}", lessonTitle, deletedOrderIndex, deleteLessonRequest.getChapterId());
 
         try {
-            // Get all materials for this lesson
-            List<LessonMaterial> lessonMaterials = lessonMaterialRepository.findByLessonIdWithFile(deleteLessonRequest.getLessonId());
-
+            deleteLessonMaterials(deleteLessonRequest.getLessonId());
             // Delete the lesson
             lessonRepository.delete(lesson);
             log.info("Lesson '{}' (ID: {}) deleted successfully", lessonTitle, deleteLessonRequest.getLessonId());
             
             // Reorder remaining lessons in the same chapter
             reorderLessonsAfterDeletion(deleteLessonRequest.getChapterId(), deletedOrderIndex);
-
-            deleteLessonMaterials(deleteLessonRequest.getLessonId(), lessonMaterials);
 
         } catch (OptimisticLockingFailureException e) {
             log.warn("Concurrency conflict while deleting lesson with ID '{}'. "
@@ -136,8 +132,10 @@ public class LessonService {
     }
 
     @Transactional
-    public void deleteLessonMaterials(Long lessonId,  List<LessonMaterial> lessonMaterials) {
+    public void deleteLessonMaterials(Long lessonId) {
         log.info("Deleting all materials for lesson ID: {}", lessonId);
+        // Get all materials for this lesson
+        List<LessonMaterial> lessonMaterials = lessonMaterialRepository.findByLessonIdWithFile(lessonId);
 
         if (lessonMaterials.isEmpty()) {
             log.info("No materials found for lesson ID: {}", lessonId);
@@ -151,7 +149,7 @@ public class LessonService {
             FileManagement file = lessonMaterial.getFile();
             try {
                 // Delete file from storage (S3)
-                fileService.deleteFile(file.getUrl());
+                fileService.deleteFile(file.getUrl(), false);
                 log.debug("Deleted file from storage: {} (ID: {})", file.getName(), file.getId());
             } catch (Exception e) {
                 log.error("Failed to delete file from storage: {} (ID: {}). Error: {}",
@@ -227,18 +225,19 @@ public class LessonService {
     public void deleteLessonMaterial(Long lessonId, String fileId) {
         log.info("Deleting material {} from lesson ID: {}", fileId, lessonId);
 
-        LessonMaterial lessonMaterial = lessonMaterialRepository.findByLessonIdWithFileId(lessonId, fileId);
+        LessonMaterial lessonMaterial = lessonMaterialRepository.findByLessonIdWithFileId(lessonId, fileId)
+                .orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
 
         FileManagement file = lessonMaterial.getFile();
         try {
-            fileService.deleteFile(file.getUrl());
+            fileService.deleteFile(file.getUrl(), false);
         } catch (Exception e) {
             log.error("Failed to delete file from storage: {} (ID: {}). Error: {}",
                     file.getName(), file.getId(), e.getMessage(), e);
             throw new AppException(ErrorCode.FILE_DELETE_FAILED);
         }
 
-        lessonMaterialRepository.deleteById(lessonMaterial.getId());
+        lessonMaterialRepository.delete(lessonMaterial);
         
         log.info("Material {} deleted successfully from lesson ID: {}", fileId, lessonId);
     }
@@ -249,7 +248,8 @@ public class LessonService {
         lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
 
-        LessonMaterial lessonMaterial = lessonMaterialRepository.findByLessonIdWithFileId(lessonId, fileId);
+        LessonMaterial lessonMaterial = lessonMaterialRepository.findByLessonIdWithFileId(lessonId, fileId)
+                .orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
         
         FileManagement file = lessonMaterial.getFile();
         
