@@ -157,8 +157,8 @@ public class LessonService {
                 // Continue deleting other files even if one fails
             }
         }
-        // Delete all LessonMaterial records for this lesson
-        lessonMaterialRepository.deleteByLessonId(lessonId);
+        // Delete all LessonMaterial entities (triggers cascade for FileManagement)
+        lessonMaterialRepository.deleteAll(lessonMaterials);
         log.info("All materials deleted successfully for lesson ID: {}", lessonId);
     }
 
