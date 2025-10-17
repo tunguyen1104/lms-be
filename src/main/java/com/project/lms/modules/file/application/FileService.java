@@ -72,19 +72,21 @@ public class FileService {
     }
 
     public void deleteFile(String fileUrl, boolean deleteFileManagement) {
-        User user = authenticationFacade.getAuthenticatedUser();
-        if (fileUrl == null) throw new AppException(ErrorCode.FILE_NOT_FOUND);
         FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
-        boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
-
-        // Allow admin to delete any file, others can only delete their own files
-        String email = user.getEmail();
-        if (!isAdmin && !fileManagement.getUploadedBy().getEmail().equals(email)) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
+        this.checkPermission(fileManagement);
 
         s3Service.deleteFile(fileManagement.getPath());
         if (deleteFileManagement) {fileRepository.delete(fileManagement);}
+    }
+
+    public void checkPermission(FileManagement fileManagement) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
+
+        // Allow admin to delete any file, others can only delete their own files
+        if (!isAdmin && !fileManagement.getUploadedBy().getEmail().equals(user.getEmail())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
     }
 
     public void deleteFile(String fileUrl) {

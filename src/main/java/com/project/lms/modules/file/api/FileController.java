@@ -3,6 +3,7 @@ package com.project.lms.modules.file.api;
 import com.project.lms.modules.file.application.FileService;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -37,7 +38,7 @@ public class FileController {
 
     @Operation(summary = "Delete user avatar", description = "Delete avatar image from AWS S3 for a specific user")
     @DeleteMapping("/avatar")
-    public ResponseEntity<?> deleteAvatar(@RequestParam String fileUrl) {
+    public ResponseEntity<?> deleteAvatar(@NotNull @RequestParam String fileUrl) {
 
         log.info("Request to delete avatar link: {}", fileUrl);
         fileService.deleteFile(fileUrl);
