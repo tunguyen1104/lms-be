@@ -111,12 +111,9 @@ public class LessonService {
             // Reorder remaining lessons in the same chapter
             reorderLessonsAfterDeletion(deleteLessonRequest.getChapterId(), deletedOrderIndex);
             
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid lesson ID provided: '{}'. The ID may be null or malformed.",
-                    deleteLessonRequest.getLessonId(), e);
-            throw new AppException(ErrorCode.INVALID_LESSON_ID);
         } catch (OptimisticLockingFailureException e) {
-            log.warn("Concurrency conflict while deleting lesson with ID: '{}'. It may have been modified by another user.",
+            log.warn("Concurrency conflict while deleting lesson with ID '{}'. "
+                            + "It may have been modified by another user.",
                     deleteLessonRequest.getLessonId(), e);
             throw new AppException(ErrorCode.CONFLICT);
         }

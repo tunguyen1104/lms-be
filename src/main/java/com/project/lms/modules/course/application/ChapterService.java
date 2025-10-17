@@ -100,10 +100,6 @@ public class ChapterService {
             // Reorder remaining chapters in the same course
             reorderChaptersAfterDeletion(deleteChapterRequest.getCourseId(), deletedOrderIndex);
             
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid chapter ID provided: {}. The ID may be null or malformed.",
-                    deleteChapterRequest.getChapterId(), e);
-            throw new AppException(ErrorCode.INVALID_CHAPTER_ID);
         } catch (OptimisticLockingFailureException e) {
             log.warn("Concurrency conflict while deleting chapter with ID: {}. It may have been modified or deleted by another user.",
                     deleteChapterRequest.getChapterId(), e);

@@ -53,15 +53,13 @@ public enum ErrorCode {
     CHAPTER_NOT_FOUND(5001, "Chapter Not Found", HttpStatus.NOT_FOUND),
     CHAPTER_TITLE_EXISTED(5002, "Chapter title already exists in this course", HttpStatus.BAD_REQUEST),
     CHAPTER_ACCESS_DENIED(5003, "Access denied to this chapter", HttpStatus.FORBIDDEN),
-    INVALID_CHAPTER_ID(5004, "Chapter ID is not valid", HttpStatus.BAD_REQUEST),
 
     // Lesson errors:
     LESSON_NOT_FOUND(6001, "Lesson Not Found", HttpStatus.NOT_FOUND),
     LESSON_TITLE_EXISTED(6002, "Lesson title already exists in this chapter", HttpStatus.BAD_REQUEST),
     LESSON_ACCESS_DENIED(6003, "Access denied to this lesson", HttpStatus.FORBIDDEN),
     INVALID_LESSON_CONTENT(6004, "Invalid lesson content for the specified type", HttpStatus.BAD_REQUEST),
-    INVALID_LESSON_ID(6005, "The provided lesson ID is not valid.", HttpStatus.BAD_REQUEST),
-    CONFLICT(6006, "This lesson has been changed by another action. Please refresh the page to see the latest updates and try again.", HttpStatus.CONFLICT),
+    CONFLICT(6005, "Lesson has been modified by another operation. Please retry your request.", HttpStatus.CONFLICT),
 
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
