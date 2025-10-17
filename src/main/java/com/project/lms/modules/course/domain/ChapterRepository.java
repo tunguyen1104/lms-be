@@ -6,7 +6,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface ChapterRepository extends JpaRepository<Chapter, Long> {
@@ -15,4 +14,7 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
 
     @Query("SELECT COALESCE(MAX(c.orderIndex), 0) + 1 FROM Chapter c WHERE c.course.id = :courseId")
     Integer findNextOrderIndexChapterByCourseId(@Param("courseId") Long courseId);
+    
+    @Query("SELECT c FROM Chapter c WHERE c.course.id = :courseId AND c.orderIndex > :orderIndex ORDER BY c.orderIndex ASC")
+    List<Chapter> findByCourseIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(@Param("courseId") Long courseId, @Param("orderIndex") Integer orderIndex);
 }

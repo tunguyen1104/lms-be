@@ -53,6 +53,7 @@ public enum ErrorCode {
     CHAPTER_NOT_FOUND(5001, "Chapter Not Found", HttpStatus.NOT_FOUND),
     CHAPTER_TITLE_EXISTED(5002, "Chapter title already exists in this course", HttpStatus.BAD_REQUEST),
     CHAPTER_ACCESS_DENIED(5003, "Access denied to this chapter", HttpStatus.FORBIDDEN),
+    INVALID_CHAPTER_ID(5004, "Chapter ID is not valid", HttpStatus.BAD_REQUEST),
 
     // Lesson errors:
     LESSON_NOT_FOUND(6001, "Lesson Not Found", HttpStatus.NOT_FOUND),

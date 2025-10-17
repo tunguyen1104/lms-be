@@ -2,10 +2,12 @@ package com.project.lms.modules.course.application;
 
 import com.project.lms.modules.course.api.dto.ChapterRequest;
 import com.project.lms.modules.course.api.dto.ChapterResponse;
+import com.project.lms.modules.course.api.dto.DeleteChapterRequest;
 import com.project.lms.modules.course.domain.Chapter;
 import com.project.lms.modules.course.domain.ChapterRepository;
 import com.project.lms.modules.course.domain.Course;
 import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.course.domain.LessonRepository;
 import com.project.lms.modules.course.mapper.ChapterMapper;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
@@ -13,6 +15,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +28,7 @@ public class ChapterService {
     
     ChapterRepository chapterRepository;
     CourseRepository courseRepository;
+    LessonRepository lessonRepository;
     ChapterMapper chapterMapper;
 
     public ChapterResponse createChapter(ChapterRequest chapterRequest) {
@@ -67,13 +71,62 @@ public class ChapterService {
         return chapterMapper.toChapterResponse(updatedChapter);
     }
 
-    public void deleteChapter(Long id) {
-        log.info("Deleting chapter: {}", id);
+    public void deleteChapter(DeleteChapterRequest deleteChapterRequest) {
+        log.info("Attempting to delete chapter with ID: {}", deleteChapterRequest.getChapterId());
         
-        Chapter chapter = chapterRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
+        Chapter chapter = chapterRepository.findById(deleteChapterRequest.getChapterId())
+                .orElseThrow(() -> {
+                    log.error("Chapter not found with ID: {}", deleteChapterRequest.getChapterId());
+                    return new AppException(ErrorCode.CHAPTER_NOT_FOUND);
+                });
 
-        chapterRepository.delete(chapter);
-        log.info("Chapter deleted successfully: {}", id);
+        // Store chapter info before deletion
+        Integer deletedOrderIndex = chapter.getOrderIndex();
+        String chapterTitle = chapter.getTitle();
+        
+        log.info("Deleting chapter '{}' (order: {}) from course ID: {}", chapterTitle, deletedOrderIndex, deleteChapterRequest.getCourseId());
+        
+        // Check and log lesson count
+        long lessonCount = lessonRepository.countByChapterId(deleteChapterRequest.getChapterId());
+        if (lessonCount > 0) {
+            log.warn("Chapter '{}' contains {} lesson(s) that will be cascade deleted", chapterTitle, lessonCount);
+        }
+
+        try {
+            // Delete the chapter
+            chapterRepository.delete(chapter);
+            log.info("Chapter '{}' (ID: {}) and its {} lesson(s) deleted successfully", chapterTitle, deleteChapterRequest.getChapterId(), lessonCount);
+            
+            // Reorder remaining chapters in the same course
+            reorderChaptersAfterDeletion(deleteChapterRequest.getCourseId(), deletedOrderIndex);
+            
+        } catch (IllegalArgumentException e) {
+            log.error("Invalid chapter ID provided: {}. The ID may be null or malformed.",
+                    deleteChapterRequest.getChapterId(), e);
+            throw new AppException(ErrorCode.INVALID_CHAPTER_ID);
+        } catch (OptimisticLockingFailureException e) {
+            log.warn("Concurrency conflict while deleting chapter with ID: {}. It may have been modified or deleted by another user.",
+                    deleteChapterRequest.getChapterId(), e);
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+    }
+
+    private void reorderChaptersAfterDeletion(Long courseId, Integer deletedOrderIndex) {
+        log.info("Reordering chapters in course {} after deletion at order {}", courseId, deletedOrderIndex);
+
+        var chaptersToReorder = chapterRepository.findByCourseIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(courseId, deletedOrderIndex);
+        
+        if (!chaptersToReorder.isEmpty()) {
+            chaptersToReorder.forEach(ch -> {
+                Integer oldOrder = ch.getOrderIndex();
+                ch.setOrderIndex(oldOrder - 1);
+                log.debug("Chapter '{}' order updated from {} to {}", ch.getTitle(), oldOrder, ch.getOrderIndex());
+            });
+            
+            chapterRepository.saveAll(chaptersToReorder);
+            log.info("Successfully reordered {} chapter(s) in course {}", chaptersToReorder.size(), courseId);
+        } else {
+            log.info("No chapters to reorder in course {}", courseId);
+        }
     }
 }

@@ -21,6 +21,9 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     @Query("SELECT CASE WHEN COUNT(l) > 0 THEN true ELSE false END FROM Lesson l WHERE l.chapter.id = :chapterId AND l.id != :id AND LOWER(l.title) = LOWER(:title)")
     boolean existsByTitleInChapter(@Param("chapterId") Long chapterId, @Param("title") String title, @Param("id") Long id);
+
+    @Query("SELECT COUNT(l) FROM Lesson l WHERE l.chapter.id = :chapterId")
+    long countByChapterId(@Param("chapterId") Long chapterId);
     
     @Query("SELECT l FROM Lesson l WHERE l.chapter.id = :chapterId AND l.orderIndex > :orderIndex ORDER BY l.orderIndex ASC")
     List<Lesson> findByChapterIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(@Param("chapterId") Long chapterId, @Param("orderIndex") Integer orderIndex);
