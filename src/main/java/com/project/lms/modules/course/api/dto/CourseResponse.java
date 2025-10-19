@@ -12,8 +12,6 @@ import java.util.Set;
 @Getter
 @Setter
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class CourseResponse implements Serializable {
     private Long id;
     private String title;
