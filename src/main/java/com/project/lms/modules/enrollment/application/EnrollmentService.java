@@ -81,7 +81,7 @@ public class EnrollmentService {
         return enrollments.map(enrollmentMapper::toEnrollmentResponse);
     }
 
-    public void checkPermission(Enrollment enrollment) {
+    private void verifyAdminOrStudentOwner(Enrollment enrollment) {
         User user = authenticationFacade.getAuthenticatedUser();
         boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
 
@@ -96,14 +96,89 @@ public class EnrollmentService {
         Enrollment enrollment = enrollmentRepository.findByIdWithStudent(enrollmentId)
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
-        this.checkPermission(enrollment);
+        this.verifyAdminOrStudentOwner(enrollment);
+
+        if (enrollment.getStatus() != Enrollment.Status.PENDING) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+
+        enrollmentRepository.delete(enrollment);
+        log.info("Enrollment cancelled: {}", enrollmentId);
+    }
+
+    private void verifyAdminOrCourseTeacher(Enrollment enrollment) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        boolean isAdmin = currentUser.getRole().getName().equals(UserRole.ADMIN.name());
+        if (!isAdmin && !currentUser.getId().equals(enrollment.getCourse().getTeacherId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    @Transactional
+    public String updateEnrollmentStatus(Long enrollmentId, UpdateEnrollmentStatusRequest request) {
+        log.info("Updating enrollment {} status to {}", enrollmentId, request.getStatus());
+
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        this.verifyAdminOrCourseTeacher(enrollment);
 
         if (enrollment.getStatus() != Enrollment.Status.PENDING) {
             log.warn("Enrollment {} is already processed with status: {}", enrollmentId, enrollment.getStatus());
             throw new AppException(ErrorCode.CONFLICT);
         }
 
-        enrollmentRepository.delete(enrollment);
-        log.info("Enrollment cancelled: {}", enrollmentId);
+        if (request.getStatus() == Enrollment.Status.PENDING) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        enrollment.setStatus(request.getStatus());
+        Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
+
+        String action = request.getStatus() == Enrollment.Status.APPROVED ? "approved" : "rejected";
+        log.info("Enrollment processed successfully. [enrollmentId={}, studentId={}, newStatus={}]",
+                savedEnrollment.getId(),
+                savedEnrollment.getStudent().getId(),
+                savedEnrollment.getStatus());
+
+        return String.format("Enrollment %s has been successful for %s", action, savedEnrollment.getStudent().getEmail());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EnrollmentResponse> getCourseEnrollmentsForTeacher(Long courseId, Enrollment.Status status, int page, int size) {
+        log.info("Retrieving enrollments for course: {} with status: {}", courseId, status);
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        User user = authenticationFacade.getAuthenticatedUser();
+        boolean isTeacherOfCourse = UserRole.TEACHER.name().equals(user.getRole().getName())
+                && course.getTeacherId().equals(user.getId());
+        if (!isTeacherOfCourse) {
+            log.warn("User {} attempted to access enrollments for course {} without permission",
+                    user.getId(), courseId);
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        int pageNumber = page > 0 ? page - 1 : 0;
+        Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").ascending());
+
+        Page<Enrollment> enrollmentPage = enrollmentRepository.findByCourseIdAndStatus(courseId, status, pageable);
+
+        return enrollmentPage.map(enrollmentMapper::toEnrollmentResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EnrollmentResponse> getAllEnrollmentsForAdmin(Enrollment.Status status, Long courseId, String studentName, int page, int size) {
+        log.info("Retrieving all enrollments for admin - Status: {}, CourseId: {}, StudentName: {}",
+                status, courseId, studentName);
+
+        int pageNumber = page > 0 ? page - 1 : 0;
+        Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").descending());
+
+        Page<Enrollment> enrollmentPage = enrollmentRepository.searchEnrollments(status, courseId, studentName, pageable);
+
+        log.info("Found {} enrollment(s) matching the criteria", enrollmentPage.getTotalElements());
+        return enrollmentPage.map(enrollmentMapper::toEnrollmentResponse);
     }
 }
