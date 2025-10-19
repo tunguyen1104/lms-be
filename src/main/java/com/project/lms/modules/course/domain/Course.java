@@ -37,7 +37,7 @@ public class Course extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private CourseStatus status;
 
-    @ManyToMany
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "tbl_course_categories",
             joinColumns = @JoinColumn(name = "course_id"),

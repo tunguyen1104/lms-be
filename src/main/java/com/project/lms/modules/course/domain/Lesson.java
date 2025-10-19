@@ -34,7 +34,7 @@ public class Lesson extends BaseEntity {
 
     private int orderIndex;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chapter_id")
     private Chapter chapter;
 
