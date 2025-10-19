@@ -18,7 +18,7 @@ public class Chapter extends BaseEntity {
     private String title;
     private Integer orderIndex;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "course_id",  nullable = false)
     private Course course;
 

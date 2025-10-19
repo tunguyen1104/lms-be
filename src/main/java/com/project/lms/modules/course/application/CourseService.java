@@ -2,7 +2,6 @@ package com.project.lms.modules.course.application;
 
 import com.project.lms.modules.course.api.dto.CourseCreationRequest;
 import com.project.lms.modules.course.api.dto.CourseResponse;
-import com.project.lms.modules.course.api.dto.CourseResponsePreview;
 import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
 import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.CourseMapper;
@@ -47,7 +46,7 @@ public class CourseService {
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     @Transactional
-    public CourseResponsePreview createCourse(CourseCreationRequest request, MultipartFile file) {
+    public CourseResponse createCourse(CourseCreationRequest request, MultipartFile file) {
         log.info("Creating new course: {}", request.getTitle());
 
         // Check if title already exists
@@ -78,7 +77,7 @@ public class CourseService {
         Course savedCourse = courseRepository.save(course);
 
         log.info("Course created successfully with ID: {}", savedCourse.getId());
-        return courseMapper.toCoursePreviewResponse(savedCourse);
+        return courseMapper.toResponse(savedCourse);
     }
 
     private void checkCoursePermission(Course course) {

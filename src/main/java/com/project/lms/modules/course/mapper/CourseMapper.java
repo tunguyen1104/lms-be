@@ -35,9 +35,6 @@ public interface CourseMapper {
     @Mapping(target = "enrolledCount", ignore = true)
     @Mapping(target = "chapters", ignore = true)
     void updateEntityFromRequest(CourseUpdateRequest request, @MappingTarget Course course);
-
-    @Mapping(target = "categories", source = "categories", qualifiedByName = "categoriesToCategoryResponses")
-    CourseResponsePreview toCoursePreviewResponse(Course course);
     
     // Helper method to map categories to category responses
     @Named("categoriesToCategoryResponses")

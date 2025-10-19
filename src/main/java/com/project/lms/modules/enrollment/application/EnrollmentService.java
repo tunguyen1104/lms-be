@@ -1,0 +1,109 @@
+package com.project.lms.modules.enrollment.application;
+
+import com.project.lms.modules.course.domain.Course;
+import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.course.domain.CourseStatus;
+import com.project.lms.modules.enrollment.api.dto.*;
+import com.project.lms.modules.enrollment.domain.Enrollment;
+import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
+import com.project.lms.modules.enrollment.mapper.EnrollmentMapper;
+import com.project.lms.modules.user.domain.User;
+import com.project.lms.modules.user.domain.UserRepository;
+import com.project.lms.modules.user.domain.UserRole;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.exceptions.AppException;
+import com.project.lms.shared.utils.AuthenticationFacade;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@RequiredArgsConstructor
+@Log4j2
+public class EnrollmentService {
+
+    EnrollmentRepository enrollmentRepository;
+    CourseRepository courseRepository;
+    UserRepository userRepository;
+    EnrollmentMapper enrollmentMapper;
+    AuthenticationFacade authenticationFacade;
+
+    @Transactional
+    public String requestEnrollment(EnrollmentRequest request) {
+        log.info("Enrolling student {} in course {}", request.getStudentId(), request.getCourseId());
+
+        Course course = courseRepository.findById(request.getCourseId())
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new AppException(ErrorCode.COURSE_NOT_PUBLISHED);
+        }
+
+        User student = userRepository.findById(request.getStudentId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        if (!currentUser.getId().equals(student.getId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        if (enrollmentRepository.existsByCourse_IdAndStudent_Id(request.getCourseId(), request.getStudentId())) {
+            throw new AppException(ErrorCode.ALREADY_ENROLLED);
+        }
+
+        Enrollment enrollment = Enrollment.builder()
+                .course(course)
+                .student(student)
+                .status(Enrollment.Status.PENDING)
+                .build();
+
+        enrollmentRepository.save(enrollment);
+        log.info("Student {} enrolled in course {} with status PENDING", student.getId(), course.getId());
+
+        return "Enrollment successful to course: " + course.getTitle();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EnrollmentResponse> getMyEnrollments(int pageNumber, int pageSize) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Getting enrollments for student {}", currentUser.getId());
+
+        int page = pageNumber > 0 ? pageNumber - 1 : 0;
+        Pageable pageable = PageRequest.of(page, pageSize, Sort.by("createdAt").ascending());
+        Page<Enrollment> enrollments = enrollmentRepository.findByStudentId(currentUser.getId(), pageable);
+        return enrollments.map(enrollmentMapper::toEnrollmentResponse);
+    }
+
+    public void checkPermission(Enrollment enrollment) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
+
+        if (!isAdmin && !enrollment.getStudent().getId().equals(user.getId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    @Transactional
+    public void cancelEnrollment(Long enrollmentId) {
+        log.info("Cancelling enrollment: {}", enrollmentId);
+        Enrollment enrollment = enrollmentRepository.findByIdWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        this.checkPermission(enrollment);
+
+        if (enrollment.getStatus() != Enrollment.Status.PENDING) {
+            log.warn("Enrollment {} is already processed with status: {}", enrollmentId, enrollment.getStatus());
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+
+        enrollmentRepository.delete(enrollment);
+        log.info("Enrollment cancelled: {}", enrollmentId);
+    }
+}
