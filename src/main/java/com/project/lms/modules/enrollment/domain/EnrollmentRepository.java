@@ -20,6 +20,12 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     @Query("SELECT e FROM Enrollment e " +
             "JOIN FETCH e.course c " +
             "JOIN FETCH e.student s " +
+            "WHERE e.id = :enrollmentId")
+    Optional<Enrollment> findByIdWithCourseAndWithStudent(@Param("enrollmentId") Long enrollmentId);
+
+    @Query("SELECT e FROM Enrollment e " +
+            "JOIN FETCH e.course c " +
+            "JOIN FETCH e.student s " +
             "WHERE e.student.id = :studentId")
     Page<Enrollment> findByStudentId(@Param("studentId") Long studentId, Pageable pageable);
 

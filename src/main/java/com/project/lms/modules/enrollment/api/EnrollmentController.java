@@ -110,4 +110,23 @@ public class EnrollmentController {
                         .build()
         );
     }
+
+
+    @PutMapping("/{enrollmentId}/status")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @Operation(summary = "Update enrollment status",
+            description = "Approve or reject a pending enrollment request by updating its status")
+    public ResponseEntity<?> updateEnrollmentStatus(
+            @Parameter(description = "Enrollment ID") @PathVariable Long enrollmentId,
+            @Parameter(description = "Status update request (APPROVED or REJECTED)")
+            @Valid @RequestBody UpdateEnrollmentStatusRequest request) {
+        log.info("Updating enrollment {} status to {}", enrollmentId, request.getStatus());
+        String response = enrollmentService.updateEnrollmentStatus(enrollmentId, request);
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message(response)
+                        .build()
+        );
+    }
 }

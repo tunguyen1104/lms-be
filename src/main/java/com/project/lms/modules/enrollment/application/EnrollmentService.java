@@ -106,6 +106,44 @@ public class EnrollmentService {
         log.info("Enrollment cancelled: {}", enrollmentId);
     }
 
+    private void verifyAdminOrCourseTeacher(Enrollment enrollment) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        boolean isAdmin = currentUser.getRole().getName().equals(UserRole.ADMIN.name());
+        if (!isAdmin && !currentUser.getId().equals(enrollment.getCourse().getTeacherId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    @Transactional
+    public String updateEnrollmentStatus(Long enrollmentId, UpdateEnrollmentStatusRequest request) {
+        log.info("Updating enrollment {} status to {}", enrollmentId, request.getStatus());
+
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        this.verifyAdminOrCourseTeacher(enrollment);
+
+        if (enrollment.getStatus() != Enrollment.Status.PENDING) {
+            log.warn("Enrollment {} is already processed with status: {}", enrollmentId, enrollment.getStatus());
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+
+        if (request.getStatus() == Enrollment.Status.PENDING) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        enrollment.setStatus(request.getStatus());
+        Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
+
+        String action = request.getStatus() == Enrollment.Status.APPROVED ? "approved" : "rejected";
+        log.info("Enrollment processed successfully. [enrollmentId={}, studentId={}, newStatus={}]",
+                savedEnrollment.getId(),
+                savedEnrollment.getStudent().getId(),
+                savedEnrollment.getStatus());
+
+        return String.format("Enrollment %s has been successful for %s", action, savedEnrollment.getStudent().getEmail());
+    }
+
     @Transactional(readOnly = true)
     public Page<EnrollmentResponse> getCourseEnrollmentsForTeacher(Long courseId, Enrollment.Status status, int page, int size) {
         log.info("Retrieving enrollments for course: {} with status: {}", courseId, status);
