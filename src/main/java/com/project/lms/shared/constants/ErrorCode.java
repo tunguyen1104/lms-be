@@ -61,6 +61,12 @@ public enum ErrorCode {
     INVALID_LESSON_CONTENT(6004, "Invalid lesson content for the specified type", HttpStatus.BAD_REQUEST),
     CONFLICT(6005, "Lesson has been modified by another operation. Please retry your request.", HttpStatus.CONFLICT),
 
+    // Enrollment errors:
+    ENROLLMENT_NOT_FOUND(8001, "Enrollment Not Found", HttpStatus.NOT_FOUND),
+    ALREADY_ENROLLED(8002, "User is already enrolled in this course", HttpStatus.BAD_REQUEST),
+    COURSE_NOT_PUBLISHED(8003, "Course is not published", HttpStatus.BAD_REQUEST),
+    ENROLLMENT_NOT_APPROVED(8004, "Enrollment is not approved", HttpStatus.FORBIDDEN),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;
