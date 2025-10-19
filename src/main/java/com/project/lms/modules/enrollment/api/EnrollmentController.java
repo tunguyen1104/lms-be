@@ -39,7 +39,7 @@ public class EnrollmentController {
     }
 
     @DeleteMapping("/{enrollmentId}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('STUDENT') or hasRole('TEACHER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('STUDENT')")
     @Operation(summary = "Cancel enrollment", description = "Cancel/delete an enrollment")
     public ResponseEntity<?> cancelEnrollment(
             @Parameter(description = "Enrollment ID") @PathVariable Long enrollmentId) {

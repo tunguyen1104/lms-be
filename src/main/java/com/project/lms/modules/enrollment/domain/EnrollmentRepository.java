@@ -23,5 +23,5 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
            "WHERE e.student.id = :studentId")
     Page<Enrollment> findByStudentId(@Param("studentId") Long studentId, Pageable pageable);
 
-    boolean existsByCourseIdAndStudentId(Long courseId, Long studentId);
+    boolean existsByCourse_IdAndStudent_Id(Long courseId, Long studentId);
 }

@@ -54,7 +54,7 @@ public class EnrollmentService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        if (enrollmentRepository.existsByCourseIdAndStudentId(request.getCourseId(), request.getStudentId())) {
+        if (enrollmentRepository.existsByCourse_IdAndStudent_Id(request.getCourseId(), request.getStudentId())) {
             throw new AppException(ErrorCode.ALREADY_ENROLLED);
         }
 

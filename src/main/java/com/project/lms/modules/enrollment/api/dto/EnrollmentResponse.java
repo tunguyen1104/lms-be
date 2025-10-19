@@ -19,7 +19,6 @@ public class EnrollmentResponse implements Serializable {
     private Long id;
     private Enrollment.Status status;
     private LocalDateTime enrolledAt;
-    private LocalDateTime lastAccessedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

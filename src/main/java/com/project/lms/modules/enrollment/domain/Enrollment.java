@@ -7,7 +7,13 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "tbl_enrollments")
+@Table(
+    name = "tbl_enrollments",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_enrollment_course_student",
+        columnNames = {"course_id", "student_id"}
+    )
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -16,9 +22,11 @@ import lombok.*;
 public class Enrollment extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id")
     private Course course;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id")
     private User student;
 
     @Enumerated(EnumType.STRING)
