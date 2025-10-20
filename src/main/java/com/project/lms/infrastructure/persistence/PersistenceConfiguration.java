@@ -7,8 +7,19 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 @Configuration
-@EnableJpaRepositories(basePackages = "com.project.lms.modules.*.domain")
-@EntityScan(basePackages = "com.project.lms.modules.*.domain")
+@EnableJpaRepositories(basePackages = {
+        "com.project.lms.modules.user.domain",
+        "com.project.lms.modules.course.domain",
+        "com.project.lms.modules.auth.domain",
+        "com.project.lms.modules.enrollment.domain"
+})
+@EntityScan(basePackages = {
+        "com.project.lms.modules.user.domain",
+        "com.project.lms.modules.course.domain",
+        "com.project.lms.modules.auth.domain",
+        "com.project.lms.modules.enrollment.domain",
+        "com.project.lms.shared.domain"
+})
 @EnableJpaAuditing
 @EnableTransactionManagement
 public class PersistenceConfiguration {
