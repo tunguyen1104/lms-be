@@ -72,7 +72,7 @@ public class LearningProgressService {
     }
 
     /**
-     * Initialize progress records for all lesson a course when enrollment is approved
+     * Initialize progress records for all lessons in a course when enrollment is approved
      */
     @Transactional
     public void initializeProgressForEnrollment(Long enrollmentId) {
@@ -107,9 +107,7 @@ public class LearningProgressService {
     }
 
     @Transactional
-    public void markAsCompleted(Long enrollmentId,
-                                            ContentType contentType,
-                                            Long contentId) {
+    public void markAsCompleted(Long enrollmentId, ContentType contentType, Long contentId) {
         log.info("Marking as completed - enrollment: {}, contentType: {}, contentId: {}",
                 enrollmentId, contentType, contentId);
 
@@ -127,13 +125,13 @@ public class LearningProgressService {
         enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
-        List<LearningProgress> allProgress = progressRepository.findLessonProgressByEnrollmentId(enrollmentId);
-        List<LearningProgress> completedProgress = progressRepository.findCompletedByEnrollmentId(enrollmentId);
+        List<LearningProgress> allProgress = progressRepository.findLessonProgressByEnrollmentId(enrollmentId, ContentType.LESSON);
+        List<LearningProgress> completedProgress = progressRepository.findProgressStatusByEnrollmentId(enrollmentId, ProgressStatus.COMPLETED);
 
         long totalLessons = progressRepository.countByEnrollmentIdAndContentType(
                 enrollmentId, ContentType.LESSON);
-        long completedLessons = progressRepository.countCompletedByEnrollmentIdAndContentType(
-                enrollmentId, ContentType.LESSON);
+        long completedLessons = progressRepository.countProgressStatusByEnrollmentIdAndContentType(
+                enrollmentId, ContentType.LESSON, ProgressStatus.COMPLETED);
 
         Double avgProgress = progressRepository.calculateAverageProgress(enrollmentId);
 
@@ -144,7 +142,7 @@ public class LearningProgressService {
                 .completedItems(completedProgress.size())
                 .totalLessons(totalLessons)
                 .completedLessons(completedLessons)
-                .inProgressItems(progressRepository.findInProgressByEnrollmentId(enrollmentId).size())
+                .inProgressItems(progressRepository.findProgressStatusByEnrollmentId(enrollmentId, ProgressStatus.IN_PROGRESS).size())
                 .build();
     }
 

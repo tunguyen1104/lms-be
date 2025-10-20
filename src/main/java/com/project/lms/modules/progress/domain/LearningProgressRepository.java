@@ -18,18 +18,14 @@ public interface LearningProgressRepository extends JpaRepository<LearningProgre
             ContentType contentType,
             Long contentId);
 
-    @Query("SELECT lp FROM LearningProgress lp " +
-           "WHERE lp.enrollment.id = :enrollmentId " +
-           "AND lp.status = 'COMPLETED'")
-    List<LearningProgress> findCompletedByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
-
     @Query("SELECT COUNT(lp) FROM LearningProgress lp " +
            "WHERE lp.enrollment.id = :enrollmentId " +
            "AND lp.contentType = :contentType " +
-           "AND lp.status = 'COMPLETED'")
-    long countCompletedByEnrollmentIdAndContentType(
+           "AND lp.status = :progressStatus")
+    long countProgressStatusByEnrollmentIdAndContentType(
             @Param("enrollmentId") Long enrollmentId,
-            @Param("contentType") ContentType contentType);
+            @Param("contentType") ContentType contentType,
+            @Param("progressStatus") ProgressStatus progressStatus);
 
     @Query("SELECT COUNT(lp) FROM LearningProgress lp " +
            "WHERE lp.enrollment.id = :enrollmentId " +
@@ -44,16 +40,16 @@ public interface LearningProgressRepository extends JpaRepository<LearningProgre
 
     @Query("SELECT lp FROM LearningProgress lp " +
            "WHERE lp.enrollment.id = :enrollmentId " +
-           "AND lp.status = 'IN_PROGRESS' " +
+           "AND lp.status = :progressStatus " +
            "ORDER BY lp.lastAccessedAt DESC")
-    List<LearningProgress> findInProgressByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
+    List<LearningProgress> findProgressStatusByEnrollmentId(@Param("enrollmentId") Long enrollmentId, @Param("progressStatus") ProgressStatus progressStatus);
 
     @Query("SELECT lp FROM LearningProgress lp " +
            "JOIN FETCH lp.lesson l " +
            "WHERE lp.enrollment.id = :enrollmentId " +
-           "AND lp.contentType = 'LESSON' " +
+           "AND lp.contentType = :contentType " +
            "ORDER BY l.chapter.orderIndex, l.orderIndex")
-    List<LearningProgress> findLessonProgressByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
+    List<LearningProgress> findLessonProgressByEnrollmentId(@Param("enrollmentId") Long enrollmentId, @Param("contentType") ContentType contentType);
 
     @Modifying
     @Transactional
