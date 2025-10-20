@@ -51,7 +51,7 @@ public class LessonService {
             throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
         }
 
-        if (lessonRepository.existsByTitleAndChapterId(lessonRequest.getTitle(), chapter.getId())) {
+        if (lessonRepository.existsByTitleAndChapter_Id(lessonRequest.getTitle(), chapter.getId())) {
             throw new AppException(ErrorCode.LESSON_TITLE_EXISTED);
         }
 

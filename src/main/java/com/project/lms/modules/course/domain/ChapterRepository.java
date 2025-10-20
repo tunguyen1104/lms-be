@@ -10,7 +10,7 @@ import java.util.List;
 @Repository
 public interface ChapterRepository extends JpaRepository<Chapter, Long> {
 
-    boolean existsByTitleAndCourseId(String title, Long courseId);
+    boolean existsByTitleAndCourse_Id(String title, Long courseId);
 
     @Query("SELECT COALESCE(MAX(c.orderIndex), 0) + 1 FROM Chapter c WHERE c.course.id = :courseId")
     Integer findNextOrderIndexChapterByCourseId(@Param("courseId") Long courseId);
