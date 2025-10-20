@@ -80,7 +80,7 @@ public class CategoryService {
         log.info("Deactivating category with ID: {}", id);
 
         Category category = findCategoryByIdOrThrow(id);
-        category.setActive(false);
+        category.setIsActive(false);
         categoryRepository.save(category);
 
         log.info("Successfully deactivated category with ID: {}", id);

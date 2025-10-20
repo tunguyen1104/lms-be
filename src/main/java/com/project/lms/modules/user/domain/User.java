@@ -24,7 +24,7 @@ public class User extends BaseEntity implements UserDetails {
 
     private String password;
     private Boolean enabled;
-    private String avatar;
+    private String avatarUrl;
     private String bio;
     private String learningGoals;
 

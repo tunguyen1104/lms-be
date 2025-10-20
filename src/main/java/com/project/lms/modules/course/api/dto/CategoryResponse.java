@@ -16,7 +16,7 @@ public class CategoryResponse implements Serializable {
     private String description;
     private String icon;
     private String color;
-    private boolean isActive;
+    private Boolean isActive;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -32,6 +32,7 @@ public class Course extends BaseEntity {
     private Long teacherId;
 
     @Transient
+    @Builder.Default
     private Integer enrolledCount = 0;
 
     @Enumerated(EnumType.STRING)
@@ -44,8 +45,10 @@ public class Course extends BaseEntity {
             inverseJoinColumns = @JoinColumn(name = "category_id")
     )
     @JsonIgnore
+    @Builder.Default
     private Set<Category> categories = new HashSet<>();
 
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<Chapter> chapters = new ArrayList<>();
 }

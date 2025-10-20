@@ -8,25 +8,21 @@ import org.mapstruct.*;
 @Mapper(componentModel = "spring", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface LessonMapper {
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    @Mapping(target = "chapter", ignore = true) // Will be set in service layer
-    @Mapping(target = "orderIndex", ignore = true)
-    @Mapping(target = "deletedAt", ignore = true)
-    @Mapping(target = "deleted", ignore = true)
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "title", source = "title")
+    @Mapping(target = "type", source = "type")
+    @Mapping(target = "description", source = "description")
+    @Mapping(target = "duration", source = "duration")
     @Mapping(target = "content", source = ".", qualifiedByName = "mapContentFromRequest")
     Lesson toEntity(LessonRequest request);
 
     LessonResponse toResponse(Lesson lesson);
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    @Mapping(target = "chapter", ignore = true)
-    @Mapping(target = "orderIndex", ignore = true)
-    @Mapping(target = "deletedAt", ignore = true)
-    @Mapping(target = "deleted", ignore = true)
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "title", source = "title")
+    @Mapping(target = "type", source = "type")
+    @Mapping(target = "description", source = "description")
+    @Mapping(target = "duration", source = "duration")
     @Mapping(target = "content", source = ".", qualifiedByName = "mapContentFromRequest")
     void updateEntityFromRequest(LessonRequest request, @MappingTarget Lesson lesson);
 

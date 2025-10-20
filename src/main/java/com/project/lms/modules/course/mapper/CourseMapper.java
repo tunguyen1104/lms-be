@@ -11,29 +11,25 @@ import java.util.stream.Collectors;
 @Mapper(componentModel = "spring", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface CourseMapper {
     
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    @Mapping(target = "categories", ignore = true)
-    @Mapping(target = "thumbnailUrl",  ignore = true)
-    @Mapping(target = "rating", ignore = true)
-    @Mapping(target = "enrolledCount", ignore = true)
-    @Mapping(target = "chapters", ignore = true)
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "title", source = "title")
+    @Mapping(target = "description", source = "description")
+    @Mapping(target = "difficulty", source = "difficulty")
+    @Mapping(target = "price", source = "price")
+    @Mapping(target = "teacherId", source = "teacherId")
+    @Mapping(target = "teacherName", source = "teacherName")
+    @Mapping(target = "status", source = "status")
     Course toEntity(CourseCreationRequest request);
 
     @Mapping(target = "categories", source = "categories", qualifiedByName = "categoriesToCategoryResponses")
     CourseResponse toResponse(Course course);
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    @Mapping(target = "categories", ignore = true)
-    @Mapping(target = "thumbnailUrl",  ignore = true)
-    @Mapping(target = "rating", ignore = true)
-    @Mapping(target = "teacherId", ignore = true)
-    @Mapping(target = "teacherName", ignore = true)
-    @Mapping(target = "enrolledCount", ignore = true)
-    @Mapping(target = "chapters", ignore = true)
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "title", source = "title")
+    @Mapping(target = "description", source = "description")
+    @Mapping(target = "difficulty", source = "difficulty")
+    @Mapping(target = "price", source = "price")
+    @Mapping(target = "status", source = "status")
     void updateEntityFromRequest(CourseUpdateRequest request, @MappingTarget Course course);
     
     // Helper method to map categories to category responses

@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
 
 @Getter
 @Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 public class EnrollmentResponse implements Serializable {
 
@@ -18,7 +20,6 @@ public class EnrollmentResponse implements Serializable {
 
     private Long id;
     private Enrollment.Status status;
-    private LocalDateTime enrolledAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
