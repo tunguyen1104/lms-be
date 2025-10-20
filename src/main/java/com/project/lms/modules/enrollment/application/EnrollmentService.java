@@ -7,6 +7,7 @@ import com.project.lms.modules.enrollment.api.dto.*;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.enrollment.mapper.EnrollmentMapper;
+import com.project.lms.modules.progress.application.LearningProgressService;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.modules.user.domain.UserRole;
@@ -35,6 +36,7 @@ public class EnrollmentService {
     UserRepository userRepository;
     EnrollmentMapper enrollmentMapper;
     AuthenticationFacade authenticationFacade;
+    LearningProgressService learningProgressService;
 
     @Transactional
     public String requestEnrollment(EnrollmentRequest request) {
@@ -134,6 +136,12 @@ public class EnrollmentService {
 
         enrollment.setStatus(request.getStatus());
         Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
+
+        // Initialize progress tracking when enrollment is approved
+        if (request.getStatus() == Enrollment.Status.APPROVED) {
+            log.info("Initializing progress tracking for approved enrollment: {}", enrollmentId);
+            learningProgressService.initializeProgressForEnrollment(enrollmentId);
+        }
 
         String action = request.getStatus() == Enrollment.Status.APPROVED ? "approved" : "rejected";
         log.info("Enrollment processed successfully. [enrollmentId={}, studentId={}, newStatus={}]",
