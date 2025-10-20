@@ -5,6 +5,7 @@ import com.project.lms.modules.course.domain.LessonRepository;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.progress.api.dto.ProgressUpdateRequest;
+import com.project.lms.modules.progress.api.dto.ProgressSummaryResponse;
 import com.project.lms.modules.progress.domain.ContentType;
 import com.project.lms.modules.progress.domain.LearningProgress;
 import com.project.lms.modules.progress.domain.LearningProgressRepository;
@@ -103,5 +104,53 @@ public class LearningProgressService {
         });
 
         log.info("Progress initialization completed for enrollment: {}", enrollment.getId());
+    }
+
+    @Transactional
+    public void markAsCompleted(Long enrollmentId,
+                                            ContentType contentType,
+                                            Long contentId) {
+        log.info("Marking as completed - enrollment: {}, contentType: {}, contentId: {}",
+                enrollmentId, contentType, contentId);
+
+        LearningProgress progress = progressRepository
+                .findByEnrollment_IdAndContentTypeAndContentId(enrollmentId, contentType, contentId)
+                .orElseThrow(() -> new AppException(ErrorCode.PROGRESS_NOT_FOUND));
+
+        progress.markAsCompleted();
+    }
+
+    @Transactional(readOnly = true)
+    public ProgressSummaryResponse getProgressSummary(Long enrollmentId) {
+        log.info("Getting progress summary for enrollment: {}", enrollmentId);
+
+        enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        List<LearningProgress> allProgress = progressRepository.findLessonProgressByEnrollmentId(enrollmentId);
+        List<LearningProgress> completedProgress = progressRepository.findCompletedByEnrollmentId(enrollmentId);
+
+        long totalLessons = progressRepository.countByEnrollmentIdAndContentType(
+                enrollmentId, ContentType.LESSON);
+        long completedLessons = progressRepository.countCompletedByEnrollmentIdAndContentType(
+                enrollmentId, ContentType.LESSON);
+
+        Double avgProgress = progressRepository.calculateAverageProgress(enrollmentId);
+
+        return ProgressSummaryResponse.builder()
+                .enrollmentId(enrollmentId)
+                .overallProgress(avgProgress != null ? avgProgress.floatValue() : 0)
+                .totalItems(allProgress.size())
+                .completedItems(completedProgress.size())
+                .totalLessons(totalLessons)
+                .completedLessons(completedLessons)
+                .inProgressItems(progressRepository.findInProgressByEnrollmentId(enrollmentId).size())
+                .build();
+    }
+
+    @Transactional
+    public void deleteProgressForEnrollment(Long enrollmentId) {
+        log.info("Deleting all progress for enrollment: {}", enrollmentId);
+        progressRepository.deleteByEnrollment_Id(enrollmentId);
     }
 }
