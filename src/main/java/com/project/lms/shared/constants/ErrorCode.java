@@ -67,6 +67,10 @@ public enum ErrorCode {
     COURSE_NOT_PUBLISHED(8003, "Course is not published", HttpStatus.BAD_REQUEST),
     ENROLLMENT_NOT_APPROVED(8004, "Enrollment is not approved", HttpStatus.FORBIDDEN),
 
+    // Progress errors:
+    PROGRESS_NOT_FOUND(9001, "Learning progress not found", HttpStatus.NOT_FOUND),
+    INVALID_PROGRESS_VALUE(9002, "Invalid progress value", HttpStatus.BAD_REQUEST),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;

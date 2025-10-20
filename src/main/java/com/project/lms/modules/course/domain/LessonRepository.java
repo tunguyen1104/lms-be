@@ -27,4 +27,7 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     
     @Query("SELECT l FROM Lesson l WHERE l.chapter.id = :chapterId AND l.orderIndex > :orderIndex ORDER BY l.orderIndex ASC")
     List<Lesson> findByChapterIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(@Param("chapterId") Long chapterId, @Param("orderIndex") Integer orderIndex);
+
+    @Query("SELECT l FROM Lesson l JOIN l.chapter c WHERE c.course.id = :courseId")
+    List<Lesson> findAllByCourseId(@Param("courseId") Long courseId);
 }

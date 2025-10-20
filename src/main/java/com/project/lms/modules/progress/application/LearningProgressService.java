@@ -1,10 +1,14 @@
 package com.project.lms.modules.progress.application;
 
+import com.project.lms.modules.course.domain.Lesson;
+import com.project.lms.modules.course.domain.LessonRepository;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.progress.api.dto.ProgressUpdateRequest;
+import com.project.lms.modules.progress.domain.ContentType;
 import com.project.lms.modules.progress.domain.LearningProgress;
 import com.project.lms.modules.progress.domain.LearningProgressRepository;
+import com.project.lms.modules.progress.domain.ProgressStatus;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
 import lombok.AccessLevel;
@@ -14,6 +18,7 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -23,6 +28,7 @@ public class LearningProgressService {
 
     LearningProgressRepository progressRepository;
     EnrollmentRepository enrollmentRepository;
+    LessonRepository lessonRepository;
 
     @Transactional
     public LearningProgress updateProgress(ProgressUpdateRequest request) {
@@ -62,5 +68,40 @@ public class LearningProgressService {
 
         log.info("Progress updated successfully for enrollment: {}", enrollment.getId());
         return savedProgress;
+    }
+
+    /**
+     * Initialize progress records for all lesson a course when enrollment is approved
+     */
+    @Transactional
+    public void initializeProgressForEnrollment(Long enrollmentId) {
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+        log.info("Initializing progress records for enrollment: {}", enrollment.getId());
+
+        List<Lesson> lessons = lessonRepository.findAllByCourseId(enrollment.getCourse().getId());
+        lessons.forEach(lesson -> {
+            boolean exists = progressRepository
+                    .findByEnrollment_IdAndContentTypeAndContentId(
+                            enrollment.getId(),
+                            ContentType.LESSON,
+                            lesson.getId())
+                    .isPresent();
+
+            if (!exists) {
+                LearningProgress progress = LearningProgress.builder()
+                        .enrollment(enrollment)
+                        .user(enrollment.getStudent())
+                        .contentType(ContentType.LESSON)
+                        .contentId(lesson.getId())
+                        .lesson(lesson)
+                        .status(ProgressStatus.NOT_STARTED)
+                        .completionPercentage(0)
+                        .build();
+
+                progressRepository.save(progress);
+            }
+        });
+
+        log.info("Progress initialization completed for enrollment: {}", enrollment.getId());
     }
 }
