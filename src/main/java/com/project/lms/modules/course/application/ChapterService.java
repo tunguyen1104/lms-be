@@ -37,7 +37,7 @@ public class ChapterService {
         Course course = courseRepository.findById(chapterRequest.getCourseId())
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
-        if (chapterRepository.existsByTitleAndCourseId(chapterRequest.getTitle(), course.getId())) {
+        if (chapterRepository.existsByTitleAndCourse_Id(chapterRequest.getTitle(), course.getId())) {
             throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
         }
 
@@ -59,7 +59,7 @@ public class ChapterService {
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
 
         if (!existingChapter.getTitle().equals(chapterRequest.getTitle()) &&
-            chapterRepository.existsByTitleAndCourseId(chapterRequest.getTitle(), chapterRequest.getCourseId())) {
+            chapterRepository.existsByTitleAndCourse_Id(chapterRequest.getTitle(), chapterRequest.getCourseId())) {
             throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
         }
         

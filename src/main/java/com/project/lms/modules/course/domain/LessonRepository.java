@@ -14,7 +14,7 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     @Query("SELECT l FROM Lesson l LEFT JOIN FETCH l.chapter WHERE l.id = :id")
     Optional<Lesson> findByIdWithChapters(@Param("id") Long id);
     
-    boolean existsByTitleAndChapterId(String title, Long chapterId);
+    boolean existsByTitleAndChapter_Id(String title, Long chapterId);
 
     @Query("SELECT COALESCE(MAX(l.orderIndex), 0) + 1 FROM Lesson l WHERE l.chapter.id = :chapterId")
     Integer getNextOrderIndexLessonByChapter(@Param("chapterId") Long chapterId);
