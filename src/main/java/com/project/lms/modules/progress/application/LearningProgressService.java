@@ -116,6 +116,7 @@ public class LearningProgressService {
                 .orElseThrow(() -> new AppException(ErrorCode.PROGRESS_NOT_FOUND));
 
         progress.markAsCompleted();
+        progressRepository.save(progress);
     }
 
     @Transactional(readOnly = true)

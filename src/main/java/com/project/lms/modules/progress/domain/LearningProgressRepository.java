@@ -52,6 +52,5 @@ public interface LearningProgressRepository extends JpaRepository<LearningProgre
     List<LearningProgress> findLessonProgressByEnrollmentId(@Param("enrollmentId") Long enrollmentId, @Param("contentType") ContentType contentType);
 
     @Modifying
-    @Transactional
     void deleteByEnrollment_Id(Long enrollmentId);
 }
