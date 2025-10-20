@@ -13,12 +13,12 @@ import java.util.List;
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
 
-    @Query("SELECT c FROM Course c LEFT JOIN c.categories category WHERE" +
+    @Query("SELECT c FROM Course c LEFT JOIN c.categories category WHERE " +
             "(:keyword IS NULL OR :keyword = '' OR " +
             "LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(c.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
             "(:status IS NULL OR c.status = :status) AND " +
-            "(:difficulty IS NULL OR :difficulty = '' OR c.difficulty = :difficulty) AND " +
+            "(:difficulty IS NULL OR c.difficulty = :difficulty) AND " +
             "(:teacherId IS NULL OR c.teacherId = :teacherId) AND " +
             "(:categoryId IS NULL OR category.id = :categoryId)")
     Page<Course> searchCourses(@Param("keyword") String keyword,
