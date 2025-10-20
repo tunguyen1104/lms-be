@@ -20,7 +20,7 @@ public class Category extends BaseEntity {
     private String description;
     private String icon;
     private String color;
-    private boolean isActive;
+    private Boolean isActive;
     
     @ManyToMany(mappedBy = "categories", fetch = FetchType.LAZY)
     @JsonIgnore

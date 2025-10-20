@@ -21,5 +21,5 @@ public class CategoryRequest {
     @Size(max = 7, message = "Color should be a valid hex color code")
     private String color;
 
-    private boolean isActive = true;
+    private Boolean isActive;
 }

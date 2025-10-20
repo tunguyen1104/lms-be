@@ -59,7 +59,7 @@ public class UserService implements UserDetailsService {
 
     public void updateUserAvatar(Long id, String avatarUrl) {
         User user = findByIdOrThrow(id);
-        user.setAvatar(avatarUrl);
+        user.setAvatarUrl(avatarUrl);
         userRepository.save(user);
         log.info("✅ User avatar updated: userId={}, newAvatarUrl={}", id, avatarUrl);
     }

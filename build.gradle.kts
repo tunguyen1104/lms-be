@@ -47,8 +47,6 @@ dependencies {
 
     // AWS S3 dependencies
     implementation("software.amazon.awssdk:s3:2.21.45")
-    implementation("software.amazon.awssdk:s3-presigner:2.21.45")
-    implementation("software.amazon.awssdk:auth:2.21.45")
 
 	compileOnly("org.projectlombok:lombok")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")

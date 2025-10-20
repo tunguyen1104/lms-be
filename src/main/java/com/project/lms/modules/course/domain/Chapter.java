@@ -23,5 +23,6 @@ public class Chapter extends BaseEntity {
     private Course course;
 
     @OneToMany(mappedBy = "chapter", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<Lesson> lessons = new ArrayList<>();
 }

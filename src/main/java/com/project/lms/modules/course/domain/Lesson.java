@@ -39,6 +39,7 @@ public class Lesson extends BaseEntity {
     private Chapter chapter;
 
     @OneToMany(mappedBy = "lesson")
+    @Builder.Default
     private Set<LessonMaterial> lessonMaterials = new HashSet<>();
 
     public enum Type {
