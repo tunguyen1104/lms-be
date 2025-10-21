@@ -5,6 +5,7 @@ import com.project.lms.modules.course.api.dto.CourseResponse;
 import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
 import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.CourseMapper;
+import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.file.application.FileService;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRepository;
@@ -205,11 +206,14 @@ public class CourseService {
         User user = authenticationFacade.getAuthenticatedUser();
 
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
-        Page<Course> coursePage = null;
+        Page<Course> coursePage;
+
         if(user.getRole().getName().equals(UserRole.TEACHER.name())) {
             coursePage = courseRepository.findByTeacherId(user.getId(), pageable);
+            log.info("Retrieved {} courses for teacher {}", coursePage.getTotalElements(), user.getId());
         } else {
-            // if is student -> get all course registered
+            coursePage = courseRepository.findEnrolledCoursesByStudentIdAndEnrollmentStatus(user.getId(), Enrollment.Status.APPROVED, pageable);
+            log.info("Retrieved {} enrolled courses for student {}", coursePage.getTotalElements(), user.getId());
         }
 
         return coursePage.map(courseMapper::toResponse);
