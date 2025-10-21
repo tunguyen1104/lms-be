@@ -186,7 +186,8 @@ public class UserService implements UserDetailsService {
         String columnName = matcher.group(1);
         String direction = matcher.group(3);
 
-        // Validate field name to prevent SQL injection        // Default sort
+        // Validate field name to prevent SQL injection
+        // Default sort
         if (!isValidSortField(columnName)) {
             log.warn("Invalid sort field: {}, using default", columnName);
             return new Sort.Order(Sort.Direction.DESC, "createdAt");

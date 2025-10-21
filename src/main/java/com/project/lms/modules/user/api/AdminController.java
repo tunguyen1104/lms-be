@@ -38,10 +38,10 @@ public class AdminController {
             
             **Sort Format:**
             - Single field: "createdAt" (default: ascending)
-            - With direction: "createdAt,desc" or "fullName,asc"
+            - With direction: "createdAt:desc" or "fullName:asc"
             
             **Available sort fields:**
-            - id, fullName, email, enabled, createdAt, updatedAt
+            - id, fullName, email, createdAt, updatedAt
             """
     )
     @GetMapping
