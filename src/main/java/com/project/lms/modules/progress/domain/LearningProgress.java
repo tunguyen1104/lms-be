@@ -27,10 +27,6 @@ public class LearningProgress extends BaseEntity {
     @JoinColumn(name = "enrollment_id", nullable = false)
     private Enrollment enrollment;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
-
     /**
      * Type of content being tracked
      * Examples: LESSON, QUIZ, ASSIGNMENT, VIDEO, READING
