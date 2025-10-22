@@ -36,4 +36,23 @@ public class CourseNavigationController {
                         .build()
         );
     }
+
+    @Operation(summary = "Get next lesson",
+               description = "Get the next lesson in the course sequence")
+    @GetMapping("/lessons/{lessonId}/next")
+    public ResponseEntity<?> getNextLesson(
+            @PathVariable Long courseId,
+            @PathVariable Long lessonId) {
+        log.info("Request to get next lesson after: {} in course: {}", lessonId, courseId);
+
+        var nextLesson = courseNavigationService.getNextLesson(lessonId, courseId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(nextLesson)
+                        .message(nextLesson != null ? "Next lesson found" : "No next lesson available")
+                        .build()
+        );
+    }
 }

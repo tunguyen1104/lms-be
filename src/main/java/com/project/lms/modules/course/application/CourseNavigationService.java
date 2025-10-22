@@ -1,9 +1,11 @@
 package com.project.lms.modules.course.application;
 
 import com.project.lms.modules.course.api.dto.CourseResponse;
+import com.project.lms.modules.course.api.dto.LessonResponse;
 import com.project.lms.modules.course.api.dto.TableOfContentsResponse;
 import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.CourseMapper;
+import com.project.lms.modules.course.mapper.LessonMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.user.domain.User;
@@ -29,9 +31,12 @@ import java.util.stream.Collectors;
 public class CourseNavigationService {
 
     CourseRepository courseRepository;
+    ChapterRepository chapterRepository;
+    LessonRepository lessonRepository;
     EnrollmentRepository enrollmentRepository;
     AuthenticationFacade authenticationFacade;
     CourseMapper courseMapper;
+    LessonMapper lessonMapper;
 
     /**
      * Check user permission and get table of contents
@@ -158,5 +163,57 @@ public class CourseNavigationService {
                 .orderIndex(lesson.getOrderIndex())
                 .duration(lesson.getDuration())
                 .build();
+    }
+
+    /**
+     * Get next lesson in the course sequence
+     * Navigation logic:
+     * 1. Find next lesson in same chapter (by orderIndex)
+     * 2. If no next lesson in chapter, get first lesson of next chapter
+     */
+    @Transactional(readOnly = true)
+    public LessonResponse getNextLesson(Long lessonId, Long courseId) {
+        log.info("Getting next lesson: lessonId={}, courseId={}", lessonId, courseId);
+
+        courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        // Get current lesson
+        Lesson currentLesson = lessonRepository.findByIdWithChapters(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        // Try to find next lesson in same chapter
+        List<Lesson> nextLessonsInChapter = lessonRepository
+                .findByChapterIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(
+                        currentLesson.getChapter().getId(),
+                        currentLesson.getOrderIndex()
+                );
+
+        if (!nextLessonsInChapter.isEmpty()) {
+            log.debug("Found next lesson in same chapter: {}", nextLessonsInChapter.get(0).getId());
+            return lessonMapper.toResponse(nextLessonsInChapter.get(0));
+        }
+
+        // No next lesson in current chapter, try next chapter
+        List<Chapter> nextChapters = chapterRepository
+                .findByCourseIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(
+                        courseId,
+                        currentLesson.getChapter().getOrderIndex()
+                );
+
+        // Find first lesson in next chapter
+        for (Chapter nextChapter : nextChapters) {
+            List<Lesson> lessonsInNextChapter = nextChapter.getLessons().stream()
+                    .sorted(Comparator.comparing(Lesson::getOrderIndex))
+                    .toList();
+
+            if (!lessonsInNextChapter.isEmpty()) {
+                log.debug("Found first lesson in next chapter: {}", lessonsInNextChapter.get(0).getId());
+                return lessonMapper.toResponse(lessonsInNextChapter.get(0));
+            }
+        }
+
+        log.debug("No next lesson found for lessonId={}", lessonId);
+        return null;
     }
 }
