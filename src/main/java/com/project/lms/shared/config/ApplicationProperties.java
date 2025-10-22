@@ -50,6 +50,8 @@ public class ApplicationProperties {
         private String from = "noreply@lms.local";
         private String support = "support@lms.com";
         private String confirmUserEndpoint = "http://localhost:8081/api/auth/verify-email";
+        // Front end confirmation endpoint
+        private String frontendConfirmEndpoint = "http://localhost:3000/verify";
     }
 
     @Getter

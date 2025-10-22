@@ -5,6 +5,7 @@ import com.project.lms.modules.auth.domain.InvalidatedToken;
 import com.project.lms.modules.auth.domain.InvalidatedTokenRepository;
 import com.project.lms.modules.auth.domain.RedisUser;
 import com.project.lms.modules.auth.domain.RedisUserRepository;
+import com.project.lms.modules.user.api.dto.UserResponse;
 import com.project.lms.modules.user.domain.Role;
 import com.project.lms.modules.user.domain.RoleRepository;
 import com.project.lms.modules.user.domain.UserRepository;
@@ -128,7 +129,7 @@ public class AuthenticationService {
 
     public void verifyEmail(String verificationCode) {
         log.debug("Entering verifyEmail, verificationCode={}", verificationCode);
-
+        verificationCode = verificationCode.replace("\"", "");
         RedisUser redisUser = redisUserRepository.findByVerificationToken(verificationCode)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
@@ -331,5 +332,9 @@ public class AuthenticationService {
         log.info("Event: Token refreshed successfully, userId={}", user.getId());
         log.debug("Exiting refreshToken, userId={}", user.getId());
         return response;
+    }
+
+    public UserResponse getCurrentUser() {
+        return userService.getProfile();
     }
 }
