@@ -76,7 +76,7 @@ public class LearningProgressService {
      */
     @Transactional
     public void initializeProgressForEnrollment(Long enrollmentId) {
-        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourse(enrollmentId).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
         log.info("Initializing progress records for enrollment: {}", enrollment.getId());
 
         List<Lesson> lessons = lessonRepository.findAllByCourseId(enrollment.getCourse().getId());
@@ -91,7 +91,6 @@ public class LearningProgressService {
             if (!exists) {
                 LearningProgress progress = LearningProgress.builder()
                         .enrollment(enrollment)
-                        .user(enrollment.getStudent())
                         .contentType(ContentType.LESSON)
                         .contentId(lesson.getId())
                         .lesson(lesson)
