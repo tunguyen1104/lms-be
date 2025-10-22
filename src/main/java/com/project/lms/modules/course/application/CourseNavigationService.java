@@ -216,4 +216,56 @@ public class CourseNavigationService {
         log.debug("No next lesson found for lessonId={}", lessonId);
         return null;
     }
+
+    /**
+     * Get previous lesson in the course sequence
+     * Navigation logic:
+     * 1. Find previous lesson in same chapter (by orderIndex)
+     * 2. If no previous lesson in chapter, get last lesson of previous chapter
+     */
+    @Transactional(readOnly = true)
+    public LessonResponse getPreviousLesson(Long lessonId, Long courseId) {
+        log.info("Getting previous lesson: lessonId={}, courseId={}", lessonId, courseId);
+
+        // Verify course exists
+        courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        // Get current lesson
+        Lesson currentLesson = lessonRepository.findByIdWithChapters(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        // Get all lessons in current chapter sorted by orderIndex descending
+        List<Lesson> lessonsInChapter = lessonRepository
+                .findByChapterIdAndOrderIndexLessThanOrderByOrderIndexDesc(
+                        currentLesson.getChapter().getId(),
+                        currentLesson.getOrderIndex()
+                );
+
+        if (!lessonsInChapter.isEmpty()) {
+            log.debug("Found previous lesson in same chapter: {}", lessonsInChapter.get(0).getId());
+            return lessonMapper.toResponse(lessonsInChapter.get(0));
+        }
+
+        // No previous lesson in current chapter, try previous chapter
+        List<Chapter> allChapters = chapterRepository
+                .findByCourseIdAndOrderIndexLessThanOrderByOrderIndexDesc(
+                        courseId,
+                        currentLesson.getChapter().getOrderIndex()
+                );
+        // Find last lesson in previous chapter
+        for (Chapter prevChapter : allChapters) {
+            List<Lesson> lessonsInPrevChapter = prevChapter.getLessons().stream()
+                    .sorted(Comparator.comparing(Lesson::getOrderIndex).reversed())
+                    .toList();
+
+            if (!lessonsInPrevChapter.isEmpty()) {
+                log.debug("Found last lesson in previous chapter: {}", lessonsInPrevChapter.get(0).getId());
+                return lessonMapper.toResponse(lessonsInPrevChapter.get(0));
+            }
+        }
+
+        log.debug("No previous lesson found for lessonId={}", lessonId);
+        return null;
+    }
 }

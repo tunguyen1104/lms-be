@@ -55,4 +55,20 @@ public class CourseNavigationController {
                         .build()
         );
     }
+
+    @Operation(summary = "Get previous lesson", description = "Get the previous lesson in the course sequence")
+    @GetMapping("/lessons/{lessonId}/previous")
+    public ResponseEntity<?> getPreviousLesson(@PathVariable Long courseId, @PathVariable Long lessonId) {
+        log.info("Request to get previous lesson before: {} in course: {}", lessonId, courseId);
+
+        var previousLesson = courseNavigationService.getPreviousLesson(lessonId, courseId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(previousLesson)
+                        .message(previousLesson != null ? "Previous lesson found" : "No previous lesson available")
+                        .build()
+        );
+    }
 }
