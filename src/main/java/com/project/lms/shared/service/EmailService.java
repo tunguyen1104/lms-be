@@ -35,7 +35,9 @@ public class EmailService {
         MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, StandardCharsets.UTF_8.name());
         Context context = new Context();
 
-        String linkConfirm = String.format("%s?verifyCode=%s", applicationProperties.getEmail().getConfirmUserEndpoint(), verifyCode);
+//        String linkConfirm = String.format("%s?verifyCode=%s", applicationProperties.getEmail().getConfirmUserEndpoint(), verifyCode);
+
+        String linkConfirm = String.format("%s?token=%s",applicationProperties.getEmail().getFrontendConfirmEndpoint(),verifyCode);
 
         Map<String, Object> properties = new HashMap<>();
         properties.put("linkConfirm", linkConfirm);

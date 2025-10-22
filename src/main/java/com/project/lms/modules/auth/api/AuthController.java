@@ -31,6 +31,15 @@ public class AuthController {
                 .build());
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<?> getCurrentUser() {
+        var result = authenticationService.getCurrentUser();
+        return ResponseEntity.ok(ApiResponse.builder()
+                .data(result)
+                .status(ApiResponse.Status.SUCCESS)
+                .build());
+    }
+
     @PostMapping("/signUp")
     public ResponseEntity<?> register(@Valid @RequestBody UserRegistrationRequest request) {
         var result = authenticationService.register(request);
@@ -40,8 +49,8 @@ public class AuthController {
                 .build());
     }
 
-    @GetMapping("/verify-email")
-    public ResponseEntity<?> verifyEmail(@RequestParam String verifyCode) {
+    @PostMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(@RequestBody String verifyCode) {
         authenticationService.verifyEmail(verifyCode);
         return ResponseEntity.ok(ApiResponse.builder()
                 .status(ApiResponse.Status.SUCCESS)
