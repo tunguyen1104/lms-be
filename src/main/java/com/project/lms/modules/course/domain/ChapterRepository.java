@@ -15,6 +15,9 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
     @Query("SELECT COALESCE(MAX(c.orderIndex), 0) + 1 FROM Chapter c WHERE c.course.id = :courseId")
     Integer findNextOrderIndexChapterByCourseId(@Param("courseId") Long courseId);
     
-    @Query("SELECT c FROM Chapter c WHERE c.course.id = :courseId AND c.orderIndex > :orderIndex ORDER BY c.orderIndex ASC")
+    @Query("SELECT c FROM Chapter c LEFT JOIN FETCH c.lessons WHERE c.course.id = :courseId AND c.orderIndex > :orderIndex ORDER BY c.orderIndex ASC")
     List<Chapter> findByCourseIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(@Param("courseId") Long courseId, @Param("orderIndex") Integer orderIndex);
+
+    @Query("SELECT c FROM Chapter c LEFT JOIN FETCH c.lessons WHERE c.course.id = :courseId AND c.orderIndex < :orderIndex ORDER BY c.orderIndex DESC")
+    List<Chapter> findByCourseIdAndOrderIndexLessThanOrderByOrderIndexDesc(@Param("courseId") Long courseId, @Param("orderIndex") Integer orderIndex);
 }
