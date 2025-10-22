@@ -91,7 +91,7 @@ public class CourseNavigationService {
             }
 
             // Check if student is enrolled with APPROVED status
-            boolean isEnrolled = enrollmentRepository.existsByCourse_IdAndStudent_Id(course.getId(), user.getId());
+            boolean isEnrolled = enrollmentRepository.existsByCourseIdAndStudentIdAndStatus(course.getId(), user.getId(), Enrollment.Status.APPROVED);
             
             if (isEnrolled) {
                 log.debug("Student {} is enrolled in course {}, has ENROLLED_STUDENT access", user.getId(), course.getId());
@@ -175,8 +175,25 @@ public class CourseNavigationService {
     public LessonResponse getNextLesson(Long lessonId, Long courseId) {
         log.info("Getting next lesson: lessonId={}, courseId={}", lessonId, courseId);
 
-        courseRepository.findById(courseId)
+        Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        // Get current user and check permissions
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole().getName().toUpperCase();
+
+        AccessLevelEnum accessLevel = determineAccessLevel(course, currentUser, roleName);
+
+        if (accessLevel == AccessLevelEnum.NO_ACCESS) {
+            log.warn("User {} has no access to course {} for navigation", currentUser.getId(), courseId);
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        // Verify the lesson belongs to the specified course (single query check)
+        if (!lessonRepository.existsByIdAndCourseId(lessonId, courseId)) {
+            log.warn("Lesson {} does not belong to course {}", lessonId, courseId);
+            throw new AppException(ErrorCode.LESSON_NOT_IN_COURSE);
+        }
 
         // Get current lesson
         Lesson currentLesson = lessonRepository.findByIdWithChapters(lessonId)
@@ -227,9 +244,26 @@ public class CourseNavigationService {
     public LessonResponse getPreviousLesson(Long lessonId, Long courseId) {
         log.info("Getting previous lesson: lessonId={}, courseId={}", lessonId, courseId);
 
-        // Verify course exists
-        courseRepository.findById(courseId)
+        // Get course and verify it exists
+        Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        // Get current user and check permissions
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole().getName().toUpperCase();
+
+        AccessLevelEnum accessLevel = determineAccessLevel(course, currentUser, roleName);
+
+        if (accessLevel == AccessLevelEnum.NO_ACCESS) {
+            log.warn("User {} has no access to course {} for navigation", currentUser.getId(), courseId);
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        // Verify the lesson belongs to the specified course (single query check)
+        if (!lessonRepository.existsByIdAndCourseId(lessonId, courseId)) {
+            log.warn("Lesson {} does not belong to course {}", lessonId, courseId);
+            throw new AppException(ErrorCode.LESSON_NOT_IN_COURSE);
+        }
 
         // Get current lesson
         Lesson currentLesson = lessonRepository.findByIdWithChapters(lessonId)

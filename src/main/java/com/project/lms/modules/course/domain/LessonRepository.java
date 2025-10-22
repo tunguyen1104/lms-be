@@ -13,6 +13,10 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     @Query("SELECT l FROM Lesson l LEFT JOIN FETCH l.chapter WHERE l.id = :id")
     Optional<Lesson> findByIdWithChapters(@Param("id") Long id);
+
+    @Query("SELECT CASE WHEN COUNT(l) > 0 THEN true ELSE false END " +
+            "FROM Lesson l JOIN l.chapter c WHERE l.id = :lessonId AND c.course.id = :courseId")
+    Boolean existsByIdAndCourseId(@Param("lessonId") Long lessonId, @Param("courseId") Long courseId);
     
     boolean existsByTitleAndChapter_Id(String title, Long chapterId);
 

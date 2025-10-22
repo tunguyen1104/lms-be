@@ -17,7 +17,7 @@ public enum ErrorCode {
     FORBIDDEN(1006, "Forbidden - You don't have permission to access this resource", HttpStatus.FORBIDDEN),
     TOKEN_REVOKED(1013, "Token Revoked", HttpStatus.BAD_REQUEST),
     // Usual error:
-    USERNAME_OR_PASSWORD_INCORRECT(1007, "Username or Password Incorrect", HttpStatus.BAD_REQUEST),
+    USERNAME_OR_PASSWORD_INCORRECT(1016, "Username or Password Incorrect", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1007, "User Not Found", HttpStatus.NOT_FOUND),
     USED_EMAIL_USED(1008, "Email already used", HttpStatus.BAD_REQUEST),
     ROLE_NOT_FOUND(1009, "Role Not Found", HttpStatus.NOT_FOUND),

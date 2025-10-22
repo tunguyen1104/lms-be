@@ -58,4 +58,10 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             @Param("studentName") String studentName,
             Pageable pageable);
 
+    @Query("SELECT CASE WHEN COUNT(e) > 0 THEN true ELSE false END FROM Enrollment e " +
+            "WHERE e.course.id = :courseId AND e.student.id = :studentId AND e.status = :status")
+    boolean existsByCourseIdAndStudentIdAndStatus(
+            @Param("courseId") Long courseId, 
+            @Param("studentId") Long studentId, 
+            @Param("status") Enrollment.Status status);
 }
