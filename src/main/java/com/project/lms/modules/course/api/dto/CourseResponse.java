@@ -23,7 +23,6 @@ public class CourseResponse implements Serializable {
     private Long teacherId;
     private Difficulty difficulty;
     private BigDecimal price;
-    private Integer enrolledCount;
     private Float rating;
     private CourseStatus status;
     private Set<CategoryResponsePreview> categories;

@@ -14,9 +14,10 @@ public enum ErrorCode {
     INVALID_REFRESH_TOKEN(1003, "Invalid Refresh Token", HttpStatus.UNAUTHORIZED),
     ACCOUNT_DISABLED(1004, "Account Disabled", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED(1005, "Access Denied", HttpStatus.UNAUTHORIZED),
+    FORBIDDEN(1006, "Forbidden - You don't have permission to access this resource", HttpStatus.FORBIDDEN),
     TOKEN_REVOKED(1013, "Token Revoked", HttpStatus.BAD_REQUEST),
     // Usual error:
-    USERNAME_OR_PASSWORD_INCORRECT(1006, "Username or Password Incorrect", HttpStatus.BAD_REQUEST),
+    USERNAME_OR_PASSWORD_INCORRECT(1007, "Username or Password Incorrect", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1007, "User Not Found", HttpStatus.NOT_FOUND),
     USED_EMAIL_USED(1008, "Email already used", HttpStatus.BAD_REQUEST),
     ROLE_NOT_FOUND(1009, "Role Not Found", HttpStatus.NOT_FOUND),
@@ -59,7 +60,8 @@ public enum ErrorCode {
     LESSON_TITLE_EXISTED(6002, "Lesson title already exists in this chapter", HttpStatus.BAD_REQUEST),
     LESSON_ACCESS_DENIED(6003, "Access denied to this lesson", HttpStatus.FORBIDDEN),
     INVALID_LESSON_CONTENT(6004, "Invalid lesson content for the specified type", HttpStatus.BAD_REQUEST),
-    CONFLICT(6005, "Lesson has been modified by another operation. Please retry your request.", HttpStatus.CONFLICT),
+    LESSON_NOT_IN_COURSE(6005, "Lesson does not belong to the specified course", HttpStatus.BAD_REQUEST),
+    CONFLICT(6006, "Lesson has been modified by another operation. Please retry your request.", HttpStatus.CONFLICT),
 
     // Enrollment errors:
     ENROLLMENT_NOT_FOUND(8001, "Enrollment Not Found", HttpStatus.NOT_FOUND),

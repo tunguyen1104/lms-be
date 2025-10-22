@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
@@ -44,4 +45,18 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             "WHERE e.student.id = :studentId " +
             "AND e.status = :status")
     Page<Course> findEnrolledCoursesByStudentIdAndEnrollmentStatus(@Param("studentId") Long studentId, @Param("status") Enrollment.Status status, Pageable pageable);
+
+    @Query("SELECT DISTINCT c FROM Course c " +
+            "LEFT JOIN FETCH c.categories " +
+            "LEFT JOIN FETCH c.chapters ch " +
+            "LEFT JOIN FETCH ch.lessons l " +
+            "WHERE c.id = :courseId AND c.status = :status")
+    Optional<Course> findCourseStatusByIdWithFullHierarchy(@Param("courseId") Long courseId, @Param("status") CourseStatus status);
+
+    @Query("SELECT DISTINCT c FROM Course c " +
+            "LEFT JOIN FETCH c.categories " +
+            "LEFT JOIN FETCH c.chapters ch " +
+            "LEFT JOIN FETCH ch.lessons l " +
+            "WHERE c.id = :courseId")
+    Optional<Course> findByIdWithFullHierarchy(@Param("courseId") Long courseId);
 }

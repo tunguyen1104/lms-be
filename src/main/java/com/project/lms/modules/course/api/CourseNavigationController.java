@@ -1,0 +1,39 @@
+package com.project.lms.modules.course.api;
+
+import com.project.lms.modules.course.application.CourseNavigationService;
+import com.project.lms.shared.api.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/courses/{courseId}/navigation")
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@RequiredArgsConstructor
+@Log4j2
+@Tag(name = "Course Navigation", description = "APIs for course table of contents and navigation")
+public class CourseNavigationController {
+    
+    CourseNavigationService courseNavigationService;
+    
+    @Operation(summary = "Get course table of contents", description = "Get complete table of contents for a course")
+    @GetMapping("/table-of-contents")
+    public ResponseEntity<?> getTableOfContents(
+            @PathVariable Long courseId) {
+        log.info("Request to get table of contents for course: {}", courseId);
+
+        var tableOfContents = courseNavigationService.checkPermissionAccountToNavigation(courseId);
+        
+        return ResponseEntity.ok(
+                    ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(tableOfContents)
+                        .build()
+        );
+    }
+}
