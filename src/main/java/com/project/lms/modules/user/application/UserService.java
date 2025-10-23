@@ -152,8 +152,8 @@ public class UserService implements UserDetailsService {
         }
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public Page<UserResponse> searchUsers(String search, String courseName, int page, int size, String sort) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<UserResponse> searchUsers(String search, String courseName, UserRole role, int page, int size, String sort) {
         log.info("Searching users - search: {}, courseName: {}, page: {}, size: {}, sort: {}", 
                  search, courseName, page, size, sort);
 
@@ -164,7 +164,7 @@ public class UserService implements UserDetailsService {
         int pageNumber = Math.max(0, page - 1);
         Pageable pageable = PageRequest.of(pageNumber, size, Sort.by(order));
         
-        Page<User> userPage = userRepository.searchUsers(search, courseName, pageable);
+        Page<User> userPage = userRepository.searchUsers(search, courseName, role, pageable);
         
         return userPage.map(userMapper::toUserResponse);
     }

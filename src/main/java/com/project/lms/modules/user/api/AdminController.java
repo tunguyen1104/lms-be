@@ -3,6 +3,7 @@ package com.project.lms.modules.user.api;
 import com.project.lms.modules.user.api.dto.UserRequest;
 import com.project.lms.modules.user.api.dto.UserResponse;
 import com.project.lms.modules.user.application.UserService;
+import com.project.lms.modules.user.domain.UserRole;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,32 +31,42 @@ public class AdminController {
     @Operation(
         summary = "List all users with pagination and filters",
         description = """
-            Retrieve a paginated list of users with optional search and course filter.
-            - Search by user's fullName or email
+            Retrieve a paginated list of users with optional search, role, and course filters.
+            
+            **Search capabilities:**
+            - Search by user's fullName (case-insensitive, partial match)
+            - Search by user's email (case-insensitive, partial match)
+            
+            **Filter options:**
+            - Filter by role (ADMIN, TEACHER, STUDENT)
             - Filter by course name (shows students enrolled in that course)
-            - Support pagination with page number and size
-            - Support sorting by multiple fields
             
             **Sort Format:**
-            - Single field: "createdAt" (default: ascending)
+            - Single field: "createdAt" (default: descending)
             - With direction: "createdAt:desc" or "fullName:asc"
             
             **Available sort fields:**
             - id, fullName, email, createdAt, updatedAt
+            
+            **Examples:**
+            - GET /api/admin/users?search=nguyen&role=STUDENT&page=1&size=20
+            - GET /api/admin/users?courseName=Spring Boot&sortBy=createdAt:desc
+            - GET /api/admin/users?role=TEACHER&sortBy=fullName:asc
             """
     )
     @GetMapping
     public ResponseEntity<ApiResponse<Page<UserResponse>>> listUsers(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String courseName,
+            @RequestParam(required = false) UserRole role,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String sortBy) {
         
-        log.info("Request to list users - search: {}, courseName: {}, page: {}, size: {}, sortBy: {}", 
-                 search, courseName, page, size, sortBy);
+        log.info("Request to list users - search: {}, courseName: {}, role: {}, page: {}, size: {}, sortBy: {}",
+                 search, courseName, role, page, size, sortBy);
         
-        Page<UserResponse> users = userService.searchUsers(search, courseName, page, size, sortBy);
+        Page<UserResponse> users = userService.searchUsers(search, courseName, role, page, size, sortBy);
         
         return ResponseEntity.ok(
                 ApiResponse.<Page<UserResponse>>builder()

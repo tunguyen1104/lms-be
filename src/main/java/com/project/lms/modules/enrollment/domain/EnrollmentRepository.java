@@ -34,16 +34,6 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             "WHERE e.student.id = :studentId")
     Page<Enrollment> findByStudentId(@Param("studentId") Long studentId, Pageable pageable);
 
-    @Query("SELECT e FROM Enrollment e " +
-            "JOIN FETCH e.course c " +
-            "JOIN FETCH e.student s " +
-            "WHERE e.course.id = :courseId " +
-            "AND (:status IS NULL OR e.status = :status)")
-    Page<Enrollment> findByCourseIdAndStatus(
-            @Param("courseId") Long courseId,
-            @Param("status") Enrollment.Status status,
-            Pageable pageable);
-
     boolean existsByCourse_IdAndStudent_Id(Long courseId, Long studentId);
 
     @Query("SELECT COUNT(e) FROM Enrollment e WHERE e.course.id = :courseId AND e.status = :status")
@@ -53,7 +43,7 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             "JOIN FETCH e.course c " +
             "JOIN FETCH e.student s " +
             "WHERE (:status IS NULL OR e.status = :status) " +
-            "AND (:courseId IS NULL OR e.course.id = :courseId) " +
+            "AND (e.course.id = :courseId) " +
             "AND (:studentName IS NULL OR " +
             "     LOWER(s.fullName) LIKE LOWER(CONCAT('%', :studentName, '%')) OR " +
             "     LOWER(s.email) LIKE LOWER(CONCAT('%', :studentName, '%')))")

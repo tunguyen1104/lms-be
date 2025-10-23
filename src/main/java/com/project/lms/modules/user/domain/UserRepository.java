@@ -20,15 +20,28 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.email=:email AND u.id != :id")
     Optional<User> findUserByEmailAndIdNot(@Param("email") String email, @Param("id") Long id);
 
-    @Query("SELECT DISTINCT u FROM User u " +
+    @Query(value = "SELECT DISTINCT u FROM User u " +
+           "LEFT JOIN FETCH u.role r " +
            "LEFT JOIN Enrollment e ON e.student.id = u.id " +
            "LEFT JOIN Course c ON c.id = e.course.id " +
            "WHERE (:search IS NULL OR :search = '' OR " +
            "       LOWER(u.fullName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
            "       LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "AND (:role IS NULL OR r.name = :role) " +
+           "AND (:courseName IS NULL OR :courseName = '' OR " +
+           "     LOWER(c.title) LIKE LOWER(CONCAT('%', :courseName, '%')))",
+           countQuery = "SELECT COUNT(DISTINCT u) FROM User u " +
+           "LEFT JOIN u.role r " +
+           "LEFT JOIN Enrollment e ON e.student.id = u.id " +
+           "LEFT JOIN Course c ON c.id = e.course.id " +
+           "WHERE (:search IS NULL OR :search = '' OR " +
+           "       LOWER(u.fullName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           "       LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "AND (:role IS NULL OR r.name = :role) " +
            "AND (:courseName IS NULL OR :courseName = '' OR " +
            "     LOWER(c.title) LIKE LOWER(CONCAT('%', :courseName, '%')))")
     Page<User> searchUsers(@Param("search") String search,
                            @Param("courseName") String courseName,
+                           @Param("role") UserRole role,
                            Pageable pageable);
 }

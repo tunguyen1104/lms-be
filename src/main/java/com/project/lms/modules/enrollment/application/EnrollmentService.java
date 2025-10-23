@@ -153,33 +153,21 @@ public class EnrollmentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<EnrollmentResponse> getCourseEnrollmentsForTeacher(Long courseId, Enrollment.Status status, int page, int size) {
-        log.info("Retrieving enrollments for course: {} with status: {}", courseId, status);
+    public Page<EnrollmentResponse> searchCourseEnrollments(Long courseId, Enrollment.Status status, String studentName, int page, int size) {
+        log.info("Searching enrollments for course: {} - status: {}, studentName: {}", courseId, status, studentName);
 
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
         User user = authenticationFacade.getAuthenticatedUser();
-        boolean isTeacherOfCourse = UserRole.TEACHER.name().equals(user.getRole().getName())
-                && course.getTeacherId().equals(user.getId());
-        if (!isTeacherOfCourse) {
-            log.warn("User {} attempted to access enrollments for course {} without permission",
-                    user.getId(), courseId);
-            throw new AppException(ErrorCode.UNAUTHORIZED);
+        if (UserRole.TEACHER.name().equals(user.getRole().getName())) {
+            boolean isTeacherOfCourse = course.getTeacherId().equals(user.getId());
+            if (!isTeacherOfCourse) {
+                log.warn("User {} attempted to access enrollments for course {} without permission",
+                        user.getId(), courseId);
+                throw new AppException(ErrorCode.UNAUTHORIZED);
+            }
         }
-
-        int pageNumber = page > 0 ? page - 1 : 0;
-        Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").ascending());
-
-        Page<Enrollment> enrollmentPage = enrollmentRepository.findByCourseIdAndStatus(courseId, status, pageable);
-
-        return enrollmentPage.map(enrollmentMapper::toEnrollmentResponse);
-    }
-
-    @Transactional(readOnly = true)
-    public Page<EnrollmentResponse> getAllEnrollmentsForAdmin(Enrollment.Status status, Long courseId, String studentName, int page, int size) {
-        log.info("Retrieving all enrollments for admin - Status: {}, CourseId: {}, StudentName: {}",
-                status, courseId, studentName);
 
         int pageNumber = page > 0 ? page - 1 : 0;
         Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").descending());
