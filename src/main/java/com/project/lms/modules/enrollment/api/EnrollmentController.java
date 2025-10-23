@@ -56,7 +56,7 @@ public class EnrollmentController {
 
     @Operation(summary = "Get student enrollments")
     @GetMapping("/student")
-    @PreAuthorize("hasAnyRole('STUDENT')")
+    @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<?> getMyEnrollments(
             @RequestParam(defaultValue = "1", required = false) int pageNumber,
             @RequestParam(defaultValue = "20", required = false) int pageSize) {
@@ -69,48 +69,51 @@ public class EnrollmentController {
     }
 
     @GetMapping("/course/{courseId}")
-    @PreAuthorize("hasRole('TEACHER')")
-    @Operation(summary = "Get course enrollments for teacher", description = "Retrieve all enrollments for a specific course with optional filters")
-    public ResponseEntity<?> getCourseEnrollmentsForTeacher(
-            @Parameter(description = "Course ID") @PathVariable Long courseId,
-            @Parameter(description = "Filter by status") @RequestParam(required = false) Enrollment.Status status,
-            @Parameter(description = "Page number (1-based)") @RequestParam(defaultValue = "1", required = false) int page,
-            @Parameter(description = "Page size") @RequestParam(defaultValue = "20", required = false) int size) {
-        log.info("Retrieving enrollments for course: {} with status: {}", courseId, status);
-        Page<EnrollmentResponse> response = enrollmentService.getCourseEnrollmentsForTeacher(courseId, status, page, size);
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @Operation(
+            summary = "Search students in a course with advanced filters",
+            description = """
+            Search and filter students enrolled in a specific course with advanced criteria.
+            Only the teacher who owns the course can access this endpoint.
+            
+            **Search capabilities:**
+            - Search by student's full name (case-insensitive, partial match)
+            - Search by student's email (case-insensitive, partial match)
+            - Filter by enrollment status (PENDING, APPROVED, REJECTED)
+            
+            **Use cases:**
+            - Find specific student by name or email
+            - Get all pending enrollment requests
+            - List approved students
+            - Review rejected enrollments
+            
+            **Returns:**
+            - Paginated search results with student information
+            - Course details
+            - Enrollment status and timestamps
+            - Sorted by most recent first
+            """
+    )
+    public ResponseEntity<ApiResponse<Page<EnrollmentResponse>>> searchCourseStudentsForTeacher(
+            @Parameter(description = "Course ID", required = true) @PathVariable Long courseId,
+            @Parameter(description = "Search by student name or email") @RequestParam(required = false) String search,
+            @Parameter(description = "Filter by enrollment status (PENDING, APPROVED, REJECTED)") @RequestParam(required = false) Enrollment.Status status,
+            @Parameter(description = "Page number (starting from 1)") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "Number of items per page") @RequestParam(defaultValue = "20") int size) {
+
+        log.info("Teacher searching students for course {} - search: {}, status: {}, page: {}, size: {}",
+                courseId, search, status, page, size);
+
+        Page<EnrollmentResponse> enrollments = enrollmentService.searchCourseEnrollments(courseId, status, search, page, size);
+
         return ResponseEntity.ok(
-                ApiResponse.builder()
+                ApiResponse.<Page<EnrollmentResponse>>builder()
                         .status(ApiResponse.Status.SUCCESS)
-                        .data(response)
+                        .data(enrollments)
+                        .message(String.format("Found %d student(s) matching criteria", enrollments.getTotalElements()))
                         .build()
         );
     }
-
-    @GetMapping("/admin")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Get all enrollments for admin",
-            description = "Retrieve all enrollments with multiple filter options: status, course, student name/email")
-    public ResponseEntity<?> getAllEnrollmentsForAdmin(
-            @Parameter(description = "Filter by enrollment status") @RequestParam(required = false) Enrollment.Status status,
-            @Parameter(description = "Filter by course ID") @RequestParam(required = false) Long courseId,
-            @Parameter(description = "Filter by student name or email (partial match)") @RequestParam(required = false) String studentName,
-            @Parameter(description = "Page number (1-based)") @RequestParam(defaultValue = "1", required = false) int page,
-            @Parameter(description = "Page size") @RequestParam(defaultValue = "20", required = false) int size) {
-
-        log.info("Admin retrieving enrollments - Status: {}, CourseId: {}, StudentName: {}",
-                status, courseId, studentName);
-
-        Page<EnrollmentResponse> response = enrollmentService.getAllEnrollmentsForAdmin(
-                status, courseId, studentName, page, size);
-
-        return ResponseEntity.ok(
-                ApiResponse.builder()
-                        .status(ApiResponse.Status.SUCCESS)
-                        .data(response)
-                        .build()
-        );
-    }
-
 
     @PutMapping("/{enrollmentId}/status")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
