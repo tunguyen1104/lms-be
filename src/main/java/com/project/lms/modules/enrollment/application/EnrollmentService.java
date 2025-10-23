@@ -160,7 +160,7 @@ public class EnrollmentService {
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
         User user = authenticationFacade.getAuthenticatedUser();
-        if(UserRole.TEACHER.name().equals(user.getRole().getName())) {
+        if (UserRole.TEACHER.name().equals(user.getRole().getName())) {
             boolean isTeacherOfCourse = course.getTeacherId().equals(user.getId());
             if (!isTeacherOfCourse) {
                 log.warn("User {} attempted to access enrollments for course {} without permission",
