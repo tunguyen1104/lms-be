@@ -183,6 +183,16 @@ public class QuizMapper {
         quiz.setShowCorrectAnswers(request.getShowCorrectAnswers());
     }
 
+    public void updateQuestionFromRequest(QuestionUpdateRequest request, Question question) {
+        if (request == null || question == null) {
+            return;
+        }
+        question.setType(request.getType());
+        question.setQuestionText(request.getQuestionText());
+        question.setPoints(request.getPoints());
+        question.setExplanation(request.getExplanation());
+    }
+
     public Double calculateTotalPoints(Quiz quiz) {
         if (quiz == null || quiz.getQuestions() == null || quiz.getQuestions().isEmpty()) {
             return 0.0;

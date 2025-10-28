@@ -208,4 +208,137 @@ public class QuizService {
 
         log.info("Quiz status toggled to: {}", updatedQuiz.getIsActive());
     }
+
+    @Transactional
+    public QuestionResponse addQuestion(Long quizId, QuestionRequest request) {
+        log.info("Adding question to quiz: {}", quizId);
+
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Check permission
+        checkQuizPermission(quiz);
+
+        // Get next order index
+        Integer maxOrderIndex = questionRepository.findMaxOrderIndexByQuizId(quizId);
+        int nextOrderIndex = (maxOrderIndex != null ? maxOrderIndex : 0) + 1;
+
+        // Create question
+        Question question = quizMapper.toQuestionEntity(request);
+        question.setQuiz(quiz);
+        question.setOrderIndex(nextOrderIndex);
+
+        Question savedQuestion = questionRepository.save(question);
+        log.info("Question saved with order index: {}", nextOrderIndex);
+
+        // Create answers
+        createAnswersForQuestion(savedQuestion, request.getAnswers());
+
+        // Reload with answers
+        Question reloadedQuestion = questionRepository.findByIdWithAnswers(savedQuestion.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+        return quizMapper.toQuestionResponse(reloadedQuestion);
+    }
+
+    @Transactional
+    public QuestionResponse updateQuestion(Long quizId, Long questionId, QuestionUpdateRequest request) {
+        log.info("Updating question: {} in quiz: {}", questionId, quizId);
+
+        // Verify question belongs to quiz
+        if (!questionRepository.existsByIdAndQuiz_Id(questionId, quizId)) {
+            throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+        }
+
+        // Check permission
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+        checkQuizPermission(quiz);
+
+        Question question = questionRepository.findByIdWithAnswers(questionId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+        // Delete old answers
+        if (question.getAnswers() != null) {
+            answerRepository.deleteAll(question.getAnswers());
+        }
+
+        // Update question
+        quizMapper.updateQuestionFromRequest(request, question);
+        Question savedQuestion = questionRepository.save(question);
+
+        // Create new answers
+        createAnswersForQuestion(savedQuestion, request.getAnswers());
+
+        // Reload
+        Question reloadedQuestion = questionRepository.findByIdWithAnswers(savedQuestion.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+        log.info("Question updated successfully: {}", questionId);
+        return quizMapper.toQuestionResponse(reloadedQuestion);
+    }
+
+    @Transactional
+    public void deleteQuestion(Long quizId, Long questionId) {
+        log.info("Deleting question: {} from quiz: {}", questionId, quizId);
+
+        // Verify question belongs to quiz
+        if (!questionRepository.existsByIdAndQuiz_Id(questionId, quizId)) {
+            throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+        }
+
+        // Check permission
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+        checkQuizPermission(quiz);
+
+        Question question = questionRepository.findById(questionId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+        questionRepository.delete(question);
+        log.info("Question deleted successfully: {}", questionId);
+    }
+
+    /**
+     * Update Question Order (drag & drop)
+     */
+    @Transactional
+    public void updateQuestionOrder(Long quizId, UpdateQuestionOrderRequest request) {
+        log.info("Updating question order for quiz: {}", quizId);
+
+        if (request.getQuestionIds() == null || request.getQuestionIds().isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        // Check permission
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+        checkQuizPermission(quiz);
+
+        List<Question> allQuestions = questionRepository.findAllByIdWithQuiz(request.getQuestionIds());
+
+        // Verify all questions exist and belong to this quiz
+        if (allQuestions.size() != request.getQuestionIds().size()) {
+            throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+        }
+
+        for (Question question : allQuestions) {
+            if (!question.getQuiz().getId().equals(quizId)) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+        }
+
+        // Update order indexes based on the order in request
+        int newOrderIndex = 1;
+        for (Long questionId : request.getQuestionIds()) {
+            Question question = allQuestions.stream()
+                    .filter(q -> q.getId().equals(questionId))
+                    .findFirst()
+                    .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+            question.setOrderIndex(newOrderIndex++);
+        }
+
+        questionRepository.saveAll(allQuestions);
+        log.info("Question order updated successfully for {} questions", allQuestions.size());
+    }
 }

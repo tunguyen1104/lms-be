@@ -1,6 +1,10 @@
 package com.project.lms.modules.quiz.api;
+
+import com.project.lms.modules.quiz.api.dto.QuestionRequest;
+import com.project.lms.modules.quiz.api.dto.QuestionUpdateRequest;
 import com.project.lms.modules.quiz.api.dto.QuizCreationRequest;
 import com.project.lms.modules.quiz.api.dto.QuizUpdateRequest;
+import com.project.lms.modules.quiz.api.dto.UpdateQuestionOrderRequest;
 import com.project.lms.modules.quiz.application.QuizService;
 import com.project.lms.modules.quiz.domain.QuizType;
 import com.project.lms.shared.api.ApiResponse;
@@ -126,6 +130,81 @@ public class QuizController {
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
                         .message("Quiz status toggled successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Add question to quiz", description = "Add a new question with answers to an existing quiz - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PostMapping("/{quizId}/questions")
+    public ResponseEntity<?> addQuestion(
+            @PathVariable @NotNull Long quizId,
+            @Valid @RequestBody QuestionRequest request) {
+        log.info("Request to add question to quiz: {}", quizId);
+
+        var questionResponse = quizService.addQuestion(quizId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(questionResponse)
+                        .message("Question added successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Update question", description = "Update a question and replace all its answers - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PutMapping("/{quizId}/questions/{questionId}")
+    public ResponseEntity<?> updateQuestion(
+            @PathVariable @NotNull Long quizId,
+            @PathVariable @NotNull Long questionId,
+            @Valid @RequestBody QuestionUpdateRequest request) {
+        log.info("Request to update question {} in quiz {}", questionId, quizId);
+
+        var questionResponse = quizService.updateQuestion(quizId, questionId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(questionResponse)
+                        .message("Question updated successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Delete question", description = "Delete a question from quiz - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @DeleteMapping("/{quizId}/questions/{questionId}")
+    public ResponseEntity<?> deleteQuestion(
+            @PathVariable @NotNull Long quizId,
+            @PathVariable @NotNull Long questionId) {
+        log.info("Request to delete question {} from quiz {}", questionId, quizId);
+
+        quizService.deleteQuestion(quizId, questionId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Question deleted successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Update question order", description = "Reorder questions in a quiz (drag and drop) - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PatchMapping("/{quizId}/questions/reorder")
+    public ResponseEntity<?> updateQuestionOrder(
+            @PathVariable @NotNull Long quizId,
+            @Valid @RequestBody UpdateQuestionOrderRequest request) {
+        log.info("Request to reorder questions in quiz: {}", quizId);
+
+        quizService.updateQuestionOrder(quizId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Question order updated successfully")
                         .build()
         );
     }
