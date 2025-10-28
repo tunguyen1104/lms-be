@@ -1,6 +1,6 @@
 package com.project.lms.modules.quiz.api;
-
 import com.project.lms.modules.quiz.api.dto.QuizCreationRequest;
+import com.project.lms.modules.quiz.api.dto.QuizUpdateRequest;
 import com.project.lms.modules.quiz.application.QuizService;
 import com.project.lms.modules.quiz.domain.QuizType;
 import com.project.lms.shared.api.ApiResponse;
@@ -91,6 +91,41 @@ public class QuizController {
                         .status(ApiResponse.Status.SUCCESS)
                         .data(quizzes)
                         .message("Quizzes retrieved successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Update quiz metadata", description = "Update quiz basic information (title, description, settings, etc.) - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateQuiz(
+            @PathVariable @NotNull Long id,
+            @Valid @RequestBody QuizUpdateRequest request) {
+        log.info("Request to update quiz {}: {}", id, request.getTitle());
+
+        var quizResponse = quizService.updateQuiz(id, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(quizResponse)
+                        .message("Quiz updated successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Toggle quiz active status", description = "Activate or deactivate a quiz - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PatchMapping("/{id}/toggle-status")
+    public ResponseEntity<?> toggleQuizStatus(@PathVariable @NotNull Long id) {
+        log.info("Request to toggle status for quiz: {}", id);
+
+        quizService.toggleQuizStatus(id);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Quiz status toggled successfully")
                         .build()
         );
     }

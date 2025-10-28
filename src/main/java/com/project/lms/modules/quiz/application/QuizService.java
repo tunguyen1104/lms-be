@@ -105,7 +105,7 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public QuizDetailResponse getQuizById(Long quizId) {
+    public Object getQuizById(Long quizId) {
         log.info("Getting quiz by ID: {}", quizId);
 
         Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(quizId)
@@ -167,5 +167,45 @@ public class QuizService {
         return quizzes.stream()
                 .map(quizMapper::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    public QuizResponse updateQuiz(Long quizId, QuizUpdateRequest request) {
+        log.info("Updating quiz: {}", quizId);
+
+        Quiz quiz = quizRepository.findByIdWithQuestions(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Check permission
+        checkQuizPermission(quiz);
+
+        if (!quiz.getTitle().equals(request.getTitle()) &&
+                quizRepository.existsByTitleIgnoreCase(request.getTitle())) {
+            throw new AppException(ErrorCode.QUIZ_TITLE_ALREADY_EXISTS);
+        }
+
+        // Update only metadata fields
+        quizMapper.updateQuizFromRequest(request, quiz);
+
+        Quiz updatedQuiz = quizRepository.save(quiz);
+        log.info("Quiz updated successfully: {}", quizId);
+
+        return quizMapper.toResponse(updatedQuiz);
+    }
+
+    @Transactional
+    public void toggleQuizStatus(Long quizId) {
+        log.info("Toggling quiz status: {}", quizId);
+
+        Quiz quiz = quizRepository.findByIdWithQuestions(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Check permission
+        checkQuizPermission(quiz);
+
+        quiz.setIsActive(!quiz.getIsActive());
+        Quiz updatedQuiz = quizRepository.save(quiz);
+
+        log.info("Quiz status toggled to: {}", updatedQuiz.getIsActive());
     }
 }

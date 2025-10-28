@@ -165,6 +165,24 @@ public class QuizMapper {
                 .build();
     }
 
+    public void updateQuizFromRequest(QuizUpdateRequest request, Quiz quiz) {
+        if (request == null || quiz == null) {
+            return;
+        }
+        quiz.setTitle(request.getTitle());
+        quiz.setDescription(request.getDescription());
+        quiz.setStartTime(request.getStartTime());
+        quiz.setEndTime(request.getEndTime());
+        quiz.setMaxAttempts(request.getMaxAttempts());
+        quiz.setScoringMethod(request.getScoringMethod());
+        quiz.setPassingPercentage(request.getPassingPercentage());
+        quiz.setTimeLimitMinutes(request.getTimeLimitMinutes());
+        quiz.setShuffleQuestions(request.getShuffleQuestions());
+        quiz.setShuffleAnswers(request.getShuffleAnswers());
+        quiz.setShowResults(request.getShowResults());
+        quiz.setShowCorrectAnswers(request.getShowCorrectAnswers());
+    }
+
     public Double calculateTotalPoints(Quiz quiz) {
         if (quiz == null || quiz.getQuestions() == null || quiz.getQuestions().isEmpty()) {
             return 0.0;
