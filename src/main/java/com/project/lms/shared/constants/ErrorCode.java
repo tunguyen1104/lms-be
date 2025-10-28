@@ -73,6 +73,11 @@ public enum ErrorCode {
     PROGRESS_NOT_FOUND(9001, "Learning progress not found", HttpStatus.NOT_FOUND),
     INVALID_PROGRESS_VALUE(9002, "Invalid progress value", HttpStatus.BAD_REQUEST),
 
+    // Quiz errors:
+    QUIZ_NOT_FOUND(10001, "Quiz Not Found", HttpStatus.NOT_FOUND),
+    QUIZ_TITLE_ALREADY_EXISTS(10011, "Quiz title already exists", HttpStatus.BAD_REQUEST),
+    QUESTION_MUST_HAVE_EXACTLY_ONE_CORRECT_ANSWER(10012, "Question must have exactly one correct answer", HttpStatus.BAD_REQUEST),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;
