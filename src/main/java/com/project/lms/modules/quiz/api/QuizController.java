@@ -2,10 +2,12 @@ package com.project.lms.modules.quiz.api;
 
 import com.project.lms.modules.quiz.api.dto.QuizCreationRequest;
 import com.project.lms.modules.quiz.application.QuizService;
+import com.project.lms.modules.quiz.domain.QuizType;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -36,6 +38,59 @@ public class QuizController {
                         .status(ApiResponse.Status.SUCCESS)
                         .data(quizResponse)
                         .message("Quiz created successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Get quiz by ID", description = "Get quiz details. Students only see questions without correct answers marked")
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getQuizById(@PathVariable @NotNull Long id) {
+        log.info("Request to get quiz: {}", id);
+
+        var quizResponse = quizService.getQuizById(id);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(quizResponse)
+                        .message("Quiz retrieved successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Get quizzes by course", description = "Get all quizzes for a specific course with pagination")
+    @GetMapping("/course/{courseId}")
+    public ResponseEntity<?> getQuizzesByCourse(
+            @PathVariable @NotNull Long courseId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) QuizType quizType) {
+        log.info("Request to get quizzes for course: {}", courseId);
+
+        var quizPage = quizService.getQuizzesByCourse(courseId, page, size, quizType, title);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(quizPage)
+                        .message("Quizzes retrieved successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Get all quizzes by lesson ID", description = "Get all quizzes for a specific lesson")
+    @GetMapping("/list/lesson/{lessonId}")
+    public ResponseEntity<?> getAllQuizzesByLessonId(@PathVariable @NotNull Long lessonId) {
+        log.info("Request to get all quizzes for lesson: {}", lessonId);
+
+        var quizzes = quizService.getAllQuizzesByLessonId(lessonId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(quizzes)
+                        .message("Quizzes retrieved successfully")
                         .build()
         );
     }

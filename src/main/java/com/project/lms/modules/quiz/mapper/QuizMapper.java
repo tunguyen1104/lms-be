@@ -12,6 +12,36 @@ import java.util.stream.Collectors;
 @Component
 public class QuizMapper {
 
+    public QuizResponse toResponse(Quiz quiz) {
+        if (quiz == null) {
+            return null;
+        }
+
+        return QuizResponse.builder()
+                .id(quiz.getId())
+                .title(quiz.getTitle())
+                .description(quiz.getDescription())
+                .quizType(quiz.getQuizType())
+                .courseId(quiz.getCourseId())
+                .lessonId(quiz.getLessonId())
+                .startTime(quiz.getStartTime())
+                .endTime(quiz.getEndTime())
+                .maxAttempts(quiz.getMaxAttempts())
+                .scoringMethod(quiz.getScoringMethod())
+                .passingPercentage(quiz.getPassingPercentage())
+                .timeLimitMinutes(quiz.getTimeLimitMinutes())
+                .isActive(quiz.getIsActive())
+                .shuffleQuestions(quiz.getShuffleQuestions())
+                .shuffleAnswers(quiz.getShuffleAnswers())
+                .showResults(quiz.getShowResults())
+                .showCorrectAnswers(quiz.getShowCorrectAnswers())
+                .questionCount(quiz.getQuestions() != null ? quiz.getQuestions().size() : 0)
+                .totalPoints(calculateTotalPoints(quiz))
+                .createdAt(quiz.getCreatedAt())
+                .updatedAt(quiz.getUpdatedAt())
+                .build();
+    }
+
     public QuizDetailResponse toDetailResponse(Quiz quiz) {
         if (quiz == null) {
             return null;
