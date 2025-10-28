@@ -194,6 +194,20 @@ public class QuizService {
     }
 
     @Transactional
+    public void deleteQuiz(Long quizId) {
+        log.info("Deleting quiz: {}", quizId);
+
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Check permission
+        checkQuizPermission(quiz);
+
+        quizRepository.delete(quiz);
+        log.info("Quiz deleted successfully: {}", quizId);
+    }
+
+    @Transactional
     public void toggleQuizStatus(Long quizId) {
         log.info("Toggling quiz status: {}", quizId);
 

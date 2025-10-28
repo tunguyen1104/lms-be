@@ -118,6 +118,22 @@ public class QuizController {
         );
     }
 
+    @Operation(summary = "Delete quiz", description = "Delete a quiz and all its questions/answers - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteQuiz(@PathVariable @NotNull Long id) {
+        log.info("Request to delete quiz: {}", id);
+
+        quizService.deleteQuiz(id);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Quiz deleted successfully")
+                        .build()
+        );
+    }
+
     @Operation(summary = "Toggle quiz active status", description = "Activate or deactivate a quiz - Admin/Teacher only")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @PatchMapping("/{id}/toggle-status")
