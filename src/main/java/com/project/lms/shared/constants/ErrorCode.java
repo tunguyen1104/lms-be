@@ -73,6 +73,20 @@ public enum ErrorCode {
     PROGRESS_NOT_FOUND(9001, "Learning progress not found", HttpStatus.NOT_FOUND),
     INVALID_PROGRESS_VALUE(9002, "Invalid progress value", HttpStatus.BAD_REQUEST),
 
+    // Quiz errors:
+    QUIZ_NOT_FOUND(10001, "Quiz Not Found", HttpStatus.NOT_FOUND),
+    QUESTION_NOT_FOUND(10002, "Question Not Found", HttpStatus.NOT_FOUND),
+    ANSWER_NOT_FOUND(10003, "Answer Not Found", HttpStatus.NOT_FOUND),
+    QUIZ_ATTEMPT_NOT_FOUND(10004, "Quiz Attempt Not Found", HttpStatus.NOT_FOUND),
+    QUIZ_NOT_ACTIVE(10005, "Quiz is not active", HttpStatus.BAD_REQUEST),
+    QUIZ_NOT_STARTED(10006, "Quiz has not started yet", HttpStatus.BAD_REQUEST),
+    QUIZ_EXPIRED(10007, "Quiz has expired", HttpStatus.BAD_REQUEST),
+    MAX_ATTEMPTS_REACHED(10008, "Maximum attempts reached for this quiz", HttpStatus.BAD_REQUEST),
+    QUIZ_ALREADY_SUBMITTED(10009, "Quiz attempt already submitted", HttpStatus.BAD_REQUEST),
+    INVALID_QUIZ_TYPE(10010, "Invalid quiz type", HttpStatus.BAD_REQUEST),
+    QUIZ_TITLE_ALREADY_EXISTS(10011, "Quiz title already exists", HttpStatus.BAD_REQUEST),
+    QUESTION_MUST_HAVE_EXACTLY_ONE_CORRECT_ANSWER(10012, "Question must have exactly one correct answer", HttpStatus.BAD_REQUEST),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;
