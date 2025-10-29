@@ -107,6 +107,10 @@ public class JwtTokenUtils {
         }
     }
 
+    public Long extractUserId(String token, TokenType type) {
+        return extractAllClaims(token, type).get("userId", Long.class);
+    }
+
     public String extractEmail(String token,  TokenType type) {
         return extractAllClaims(token, type).getSubject();
     }

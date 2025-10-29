@@ -50,7 +50,7 @@ public class AuthController {
     }
 
     @PostMapping("/verify-email")
-    public ResponseEntity<?> verifyEmail(@RequestBody String verifyCode) {
+    public ResponseEntity<?> verifyEmail(@RequestParam String verifyCode) {
         authenticationService.verifyEmail(verifyCode);
         return ResponseEntity.ok(ApiResponse.builder()
                 .status(ApiResponse.Status.SUCCESS)
@@ -102,7 +102,7 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<?> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
         log.info("Refresh token request: {}", request);
-        var result = authenticationService.refreshToken(request.getRefreshToken());
+        var result = authenticationService.refreshToken(request);
         return ResponseEntity.ok(ApiResponse.builder()
                 .data(result)
                 .status(ApiResponse.Status.SUCCESS)
