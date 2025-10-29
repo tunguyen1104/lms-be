@@ -17,6 +17,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(exclude = {"attempt", "question", "selectedAnswer"})
 public class QuizAttemptAnswer extends BaseEntity {
 
     @Column(name = "is_correct")

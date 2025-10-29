@@ -27,6 +27,7 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(exclude = {"quiz", "enrollment", "attemptAnswers"})
 public class QuizAttempt extends BaseEntity {
 
     @Column(name = "attempt_number", nullable = false)
@@ -39,7 +40,7 @@ public class QuizAttempt extends BaseEntity {
     private LocalDateTime submittedAt;
 
     @Column(name = "completed_at")
-    private LocalDateTime completedAt;// Khi hệ thống chấm xong (có thể cần review từ teacher)
+    private LocalDateTime completedAt;// When the system finishes grading (may require review from teacher)
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -235,7 +236,7 @@ public class QuizAttemptService {
         List<Answer> selectedAnswers = answerRepository.findAllByIdWithQuestion(answerIds);
         
         // Create map for quick lookup
-        var answerMap = selectedAnswers.stream()
+        Map<Long, Answer> answerMap = selectedAnswers.stream()
                 .collect(Collectors.toMap(Answer::getId, answer -> answer));
 
         for (Question question : quiz.getQuestions()) {
