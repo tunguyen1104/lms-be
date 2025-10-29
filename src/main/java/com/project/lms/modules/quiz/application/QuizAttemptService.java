@@ -1,0 +1,370 @@
+package com.project.lms.modules.quiz.application;
+
+import com.project.lms.modules.enrollment.domain.Enrollment;
+import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
+import com.project.lms.modules.quiz.api.dto.request.QuizAttemptAnswerRequest;
+import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
+import com.project.lms.modules.quiz.api.dto.response.*;
+import com.project.lms.modules.quiz.domain.*;
+import com.project.lms.modules.quiz.mapper.QuizAttemptMapper;
+import com.project.lms.modules.user.domain.User;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.exceptions.AppException;
+import com.project.lms.shared.utils.AuthenticationFacade;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@RequiredArgsConstructor
+@Log4j2
+public class QuizAttemptService {
+
+    QuizAttemptRepository quizAttemptRepository;
+    QuizAttemptAnswerRepository quizAttemptAnswerRepository;
+    QuizRepository quizRepository;
+    AnswerRepository answerRepository;
+    EnrollmentRepository enrollmentRepository;
+    QuizAttemptMapper quizAttemptMapper;
+    AuthenticationFacade authenticationFacade;
+
+    private void checkCurrentUser(Long userId) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        if (!currentUser.getId().equals(userId)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
+    /**
+     * Start a new quiz attempt
+     */
+    @Transactional
+    public StartQuizResponse startQuiz(Long quizId, Long enrollmentId) {
+        // Get quiz with questions
+        Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Get enrollment with student
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+        this.checkCurrentUser(enrollment.getStudent().getId());
+
+        // Verify student is enrolled in the course
+        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
+            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
+        }
+
+        // Check if enrollment is approved
+        if (enrollment.getStatus() != Enrollment.Status.APPROVED) {
+            throw new AppException(ErrorCode.ENROLLMENT_NOT_APPROVED);
+        }
+
+        // Check if quiz is active
+        if (!quiz.getIsActive()) {
+            throw new AppException(ErrorCode.QUIZ_NOT_ACTIVE);
+        }
+
+        // Check quiz availability time
+        LocalDateTime now = LocalDateTime.now();
+        if (quiz.getStartTime() != null && now.isBefore(quiz.getStartTime())) {
+            throw new AppException(ErrorCode.QUIZ_NOT_STARTED);
+        }
+        if (quiz.getEndTime() != null && now.isAfter(quiz.getEndTime())) {
+            throw new AppException(ErrorCode.QUIZ_EXPIRED);
+        }
+
+        // Check for existing in-progress attempt
+        QuizAttempt existingAttempt = quizAttemptRepository
+                .findByQuizAndEnrollmentAndStatus(quizId, enrollmentId, AttemptStatus.IN_PROGRESS)
+                .orElse(null);
+
+        if (existingAttempt != null) {
+            // Return existing attempt
+            List<Question> questions = new ArrayList<>(quiz.getQuestions());
+            if (quiz.getShuffleQuestions()) {
+                Collections.shuffle(questions);
+            }
+            return quizAttemptMapper.toStartQuizResponse(existingAttempt, questions);
+        }
+
+        // Check max attempts
+        if (quiz.getMaxAttempts() != null && quiz.getMaxAttempts() != -1) {
+            Long attemptCount = quizAttemptRepository.countByQuizAndEnrollment(quizId, enrollmentId);
+            if (attemptCount >= quiz.getMaxAttempts()) {
+                throw new AppException(ErrorCode.MAX_ATTEMPTS_REACHED);
+            }
+        }
+
+        // Get next attempt number
+        Integer nextAttemptNumber = quizAttemptRepository.findMaxAttemptNumber(quizId, enrollmentId) + 1;
+
+        // Create new attempt
+        QuizAttempt newAttempt = QuizAttempt.builder()
+                .quiz(quiz)
+                .enrollment(enrollment)
+                .attemptNumber(nextAttemptNumber)
+                .startedAt(LocalDateTime.now())
+                .status(AttemptStatus.IN_PROGRESS)
+                .score(0.0)
+                .percentage(0.0)
+                .isPassed(false)
+                .totalQuestions(quiz.getQuestions().size())
+                .correctAnswers(0)
+                .incorrectAnswers(0)
+                .unansweredQuestions(quiz.getQuestions().size())
+                .timeSpentSeconds(0)
+                .isReviewed(false)
+                .build();
+
+        newAttempt = quizAttemptRepository.save(newAttempt);
+
+        // Prepare questions (shuffle if needed)
+        List<Question> questions = new ArrayList<>(quiz.getQuestions());
+        if (quiz.getShuffleQuestions()) {
+            Collections.shuffle(questions);
+        }
+
+        return quizAttemptMapper.toStartQuizResponse(newAttempt, questions);
+    }
+
+    /**
+     * Get current in-progress attempt
+     */
+    @Transactional(readOnly = true)
+    public QuizAttemptResponse getCurrentAttempt(Long quizId, Long enrollmentId) {
+        // Verify enrollment
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+        this.checkCurrentUser(enrollment.getStudent().getId());
+        // Verify quiz exists and belongs to course
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
+            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
+        }
+
+        // Get current attempt
+        QuizAttempt currentAttempt = quizAttemptRepository
+                .findByQuizAndEnrollmentAndStatus(quizId, enrollmentId, AttemptStatus.IN_PROGRESS)
+                .orElse(null);
+
+        if (currentAttempt == null) {
+            return null;
+        }
+
+        return quizAttemptMapper.toAttemptResponse(currentAttempt);
+    }
+
+    /**
+     * Get attempt history for a quiz
+     */
+    @Transactional(readOnly = true)
+    public List<QuizAttemptResponse> getAttemptHistory(Long quizId, Long enrollmentId) {
+        // Verify enrollment
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+        this.checkCurrentUser(enrollment.getStudent().getId());
+
+        // Verify quiz exists and belongs to course
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
+            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
+        }
+
+        // Get all attempts
+        List<QuizAttempt> attempts = quizAttemptRepository.findAllByQuizAndEnrollment(quizId, enrollmentId);
+
+        return attempts.stream()
+                .map(quizAttemptMapper::toAttemptResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Submit quiz attempt
+     */
+    @Transactional
+    public QuizSubmitResultResponse submitQuiz(SubmitQuizRequest request) {
+        // Get attempt with full details
+        QuizAttempt attempt = quizAttemptRepository.findByIdWithDetails(request.getAttemptId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
+
+        // Check if already submitted
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.QUIZ_ALREADY_SUBMITTED);
+        }
+
+        // Get quiz with questions and answers
+        Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(attempt.getQuiz().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Check time limit
+        if (quiz.getTimeLimitMinutes() != null) {
+            long minutesSpent = Duration.between(attempt.getStartedAt(), LocalDateTime.now()).toMinutes();
+            if (minutesSpent > quiz.getTimeLimitMinutes()) {
+                throw new AppException(ErrorCode.TIME_LIMIT_EXCEEDED);
+            }
+        }
+
+        // Process answers and calculate score
+        List<QuizAttemptAnswer> attemptAnswers = new ArrayList<>();
+        int correctCount = 0;
+        int incorrectCount = 0;
+        double totalScore = 0.0;
+        double earnedScore = 0.0;
+
+        // Collect all answer IDs
+        List<Long> answerIds = request.getAnswers().stream()
+                .map(QuizAttemptAnswerRequest::getSelectedAnswerId)
+                .collect(Collectors.toList());
+
+        // Fetch all answers with question
+        List<Answer> selectedAnswers = answerRepository.findAllByIdWithQuestion(answerIds);
+        
+        // Create map for quick lookup
+        var answerMap = selectedAnswers.stream()
+                .collect(Collectors.toMap(Answer::getId, answer -> answer));
+
+        for (Question question : quiz.getQuestions()) {
+            totalScore += question.getPoints();
+
+            // Find student's answer for this question
+            QuizAttemptAnswerRequest studentAnswer = request.getAnswers().stream()
+                    .filter(ans -> ans.getQuestionId().equals(question.getId()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (studentAnswer != null) {
+                // Get answer from map (already fetched)
+                Answer selectedAnswer = answerMap.get(studentAnswer.getSelectedAnswerId());
+                
+                if (selectedAnswer == null) {
+                    throw new AppException(ErrorCode.ANSWER_NOT_FOUND);
+                }
+
+                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
+                    throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
+                }
+
+                // Calculate points
+                boolean isCorrect = selectedAnswer.getIsCorrect();
+                double pointsEarned = isCorrect ? question.getPoints() : 0.0;
+
+                if (isCorrect) {
+                    correctCount++;
+                    earnedScore += pointsEarned;
+                } else {
+                    incorrectCount++;
+                }
+
+                // Create attempt answer
+                QuizAttemptAnswer attemptAnswer = QuizAttemptAnswer.builder()
+                        .attempt(attempt)
+                        .question(question)
+                        .selectedAnswer(selectedAnswer)
+                        .isCorrect(isCorrect)
+                        .pointsEarned(pointsEarned)
+                        .build();
+
+                attemptAnswers.add(attemptAnswer);
+            }
+        }
+
+        // Save all attempt answers
+        quizAttemptAnswerRepository.saveAll(attemptAnswers);
+
+        // Calculate statistics
+        int unansweredCount = quiz.getQuestions().size() - attemptAnswers.size();
+        double percentage = totalScore > 0 ? (earnedScore / totalScore) * 100 : 0.0;
+        boolean isPassed = quiz.getPassingPercentage() != null && percentage >= quiz.getPassingPercentage();
+
+        // Calculate time spent
+        int timeSpentSeconds = (int) Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds();
+
+        // Update attempt
+        attempt.setSubmittedAt(LocalDateTime.now());
+        attempt.setCompletedAt(LocalDateTime.now());
+        attempt.setStatus(AttemptStatus.COMPLETED);
+        attempt.setScore(earnedScore);
+        attempt.setPercentage(percentage);
+        attempt.setIsPassed(isPassed);
+        attempt.setCorrectAnswers(correctCount);
+        attempt.setIncorrectAnswers(incorrectCount);
+        attempt.setUnansweredQuestions(unansweredCount);
+        attempt.setTimeSpentSeconds(timeSpentSeconds);
+
+        quizAttemptRepository.save(attempt);
+
+        // Calculate remaining attempts
+        Long totalAttempts = quizAttemptRepository.countByQuizAndEnrollment(quiz.getId(), attempt.getEnrollment().getId());
+        Integer remainingAttempts = null;
+        boolean canRetake = false;
+
+        if (quiz.getMaxAttempts() != null) {
+            if (quiz.getMaxAttempts() == -1) {
+                canRetake = true;
+                remainingAttempts = -1; // Unlimited
+            } else {
+                remainingAttempts = quiz.getMaxAttempts() - totalAttempts.intValue();
+                canRetake = remainingAttempts > 0;
+            }
+        }
+
+        return quizAttemptMapper.toSubmitResultResponse(attempt, totalScore, canRetake, remainingAttempts);
+    }
+
+    /**
+     * Get highest score for a quiz
+     */
+    @Transactional(readOnly = true)
+    public QuizAttemptResponse getHighestScore(Long quizId, Long enrollmentId) {
+        // Verify enrollment
+        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+        this.checkCurrentUser(enrollment.getStudent().getId());
+
+        // Verify quiz exists and belongs to course
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
+            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
+        }
+
+        // Get highest score attempt
+        QuizAttempt highestAttempt = quizAttemptRepository
+                .findHighestScoreAttempt(quizId, enrollmentId)
+                .orElse(null);
+
+        if (highestAttempt == null) {
+            return null;
+        }
+
+        return quizAttemptMapper.toAttemptResponse(highestAttempt);
+    }
+
+    /**
+     * Get attempt detail (for review)
+     */
+    @Transactional(readOnly = true)
+    public QuizAttemptDetailResponse getAttemptDetail(Long attemptId) {
+        // Get attempt with full details (all attemptAnswers, questions, answers)
+        QuizAttempt attempt = quizAttemptRepository.findByIdWithFullDetailsForReview(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
+
+        return quizAttemptMapper.toDetailResponse(attempt);
+    }
+}
