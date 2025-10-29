@@ -10,6 +10,7 @@ import com.project.lms.modules.user.domain.Role;
 import com.project.lms.modules.user.domain.RoleRepository;
 import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.shared.config.ApplicationProperties;
+import com.project.lms.shared.config.SecurityProperties;
 import com.project.lms.shared.enums.TokenType;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.constants.ErrorCode;
@@ -50,6 +51,7 @@ public class AuthenticationService {
     PasswordEncoder passwordEncoder;
     JwtTokenUtils jwtTokenUtils;
     RedisTemplate<String, Object> redisTemplate;
+    RefreshTokenService refreshTokenService;
     UserRepository userRepository;
     RedisUserRepository redisUserRepository;
     EmailService emailService;
@@ -57,6 +59,7 @@ public class AuthenticationService {
     ApplicationProperties applicationProperties;
     TemplateEngine templateEngine;
     InvalidatedTokenRepository invalidatedTokenRepository;
+    SecurityProperties securityProperties;
 
     public TokenResponse authenticate(SignInRequest request) {
         log.debug("Entering authenticate, email={}", request.getEmail());
@@ -80,12 +83,12 @@ public class AuthenticationService {
 
         var token = TokenResponse.builder()
                 .accessToken(jwtTokenUtils.generateToken(user))
-                .refreshToken(UUID.randomUUID().toString())
+                .refreshToken(jwtTokenUtils.generateRefreshToken(user))
                 .build();
 
-        if(redisTemplate.opsForValue().get("refresh_token:" + user.getId()) == null) {
-            redisTemplate.opsForValue().set("refresh_token:" + user.getId(), token.getRefreshToken(), 30, TimeUnit.DAYS);
-        }
+        refreshTokenService.saveRefreshToken(user.getId(),
+                token.getRefreshToken(),
+                securityProperties.getJwt().getRefreshTokenExpirationInMillis());
 
         log.info("Event: User login success, email={}, userId={}", request.getEmail(), user.getId());
         log.debug("Exiting authenticate, email={}", request.getEmail());
@@ -128,8 +131,8 @@ public class AuthenticationService {
     }
 
     public void verifyEmail(String verificationCode) {
-        log.debug("Entering verifyEmail, verificationCode={}", verificationCode);
         verificationCode = verificationCode.replace("\"", "");
+        log.debug("Entering verifyEmail, verificationCode={}", verificationCode);
         RedisUser redisUser = redisUserRepository.findByVerificationToken(verificationCode)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
@@ -281,7 +284,7 @@ public class AuthenticationService {
     public Claims verifyRefreshToken(String refreshToken, User user) {
         log.debug("Entering verifyRefreshToken, refreshToken={}", refreshToken);
 
-        String userRefreshToken = (String) redisTemplate.opsForValue().get("refresh_token:" + user.getId());
+        String userRefreshToken = refreshTokenService.getRefreshToken(user.getId());
         if (userRefreshToken == null) {
             log.warn("No refresh token found in Redis for userId={}", user.getId());
             throw new AppException(ErrorCode.UNAUTHORIZED);
@@ -303,25 +306,23 @@ public class AuthenticationService {
         return claims;
     }
 
-    public TokenResponse refreshToken(String refreshToken) {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        User user = (User) authentication.getPrincipal();
-        log.debug("Entering refreshToken, userId={}", user.getId());
+    public TokenResponse refreshToken(RefreshTokenRequest request) {
+        String refreshToken = request.getRefreshToken();
+        log.debug("Entering refreshToken, refreshToken={}", refreshToken);
 
-        // Check if there is an authenticated user
-        if (!authentication.isAuthenticated()) {
-            log.warn("No authenticated user found for token refresh attempt");
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
+        Long userId = jwtTokenUtils.extractUserId(refreshToken,TokenType.REFRESH_TOKEN);
 
-        verifyRefreshToken(refreshToken, user);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
         // Generate new tokens
         String newAccessToken = jwtTokenUtils.generateToken(user);
-        String newRefreshToken = UUID.randomUUID().toString();
+        String newRefreshToken = jwtTokenUtils.generateRefreshToken(user);
 
         // Store new refresh token in Redis (replace old one)
-        redisTemplate.opsForValue().set("refresh_token:" + user.getId(), newRefreshToken, 30, TimeUnit.DAYS); // Fixed: Store newRefreshToken, not newAccessToken with TTL of 30 days
+        refreshTokenService.saveRefreshToken(userId,
+                newRefreshToken,
+                securityProperties.getJwt().getRefreshTokenExpirationInMillis());
         log.debug("Stored new refresh token in Redis for userId={}", user.getId());
 
         // Return new tokens
@@ -329,6 +330,7 @@ public class AuthenticationService {
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
                 .build();
+
         log.info("Event: Token refreshed successfully, userId={}", user.getId());
         log.debug("Exiting refreshToken, userId={}", user.getId());
         return response;
