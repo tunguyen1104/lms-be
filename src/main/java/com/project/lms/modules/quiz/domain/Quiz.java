@@ -9,14 +9,14 @@ import java.util.Set;
 
 @Entity
 @Table(
-    name = "tbl_quizzes",
-    indexes = {
-        @Index(name = "idx_quiz_course", columnList = "course_id"),
-        @Index(name = "idx_quiz_lesson", columnList = "lesson_id"),
-        @Index(name = "idx_quiz_active", columnList = "is_active"),
-        @Index(name = "idx_quiz_time", columnList = "start_time, end_time"),
-        @Index(name = "idx_quiz_type", columnList = "quiz_type")
-    }
+        name = "tbl_quizzes",
+        indexes = {
+                @Index(name = "idx_quiz_course", columnList = "course_id"),
+                @Index(name = "idx_quiz_lesson", columnList = "lesson_id"),
+                @Index(name = "idx_quiz_active", columnList = "is_active"),
+                @Index(name = "idx_quiz_time", columnList = "start_time, end_time"),
+                @Index(name = "idx_quiz_type", columnList = "quiz_type")
+        }
 )
 @Getter
 @Setter
@@ -49,14 +49,14 @@ public class Quiz extends BaseEntity {
     private LocalDateTime endTime;
 
     /**
-     * Note: -1 = unlimit.
+     * Note: -1 = unlimited.
      */
     private Integer maxAttempts;
 
     @Enumerated(EnumType.STRING)
-    ScoringMethod scoringMethod;
+    private ScoringMethod scoringMethod;
 
-    private Integer passingPercentage;
+    private Double passingPercentage;
 
     private Integer timeLimitMinutes;
 
