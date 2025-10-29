@@ -1,0 +1,123 @@
+package com.project.lms.modules.quiz.domain;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> {
+
+    /**
+     * Find attempt with quiz and enrollment details (avoid N+1)
+     */
+    @Query("""
+            SELECT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            LEFT JOIN FETCH qa.enrollment e
+            LEFT JOIN FETCH e.student
+            WHERE qa.id = :attemptId
+            """)
+    Optional<QuizAttempt> findByIdWithDetails(@Param("attemptId") Long attemptId);
+
+    /**
+     * Find attempt with full details for review (avoid N+1)
+     * Includes all attemptAnswers, questions, and answers
+     */
+    @Query("""
+            SELECT DISTINCT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            LEFT JOIN FETCH qa.enrollment e
+            LEFT JOIN FETCH e.student
+            LEFT JOIN FETCH qa.attemptAnswers aa
+            LEFT JOIN FETCH aa.question aq
+            LEFT JOIN FETCH aq.answers
+            LEFT JOIN FETCH aa.selectedAnswer
+            WHERE qa.id = :attemptId
+            """)
+    Optional<QuizAttempt> findByIdWithFullDetailsForReview(@Param("attemptId") Long attemptId);
+
+    /**
+     * Find current in-progress attempt for student
+     */
+    @Query("""
+            SELECT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            LEFT JOIN FETCH qa.enrollment e
+            LEFT JOIN FETCH e.student
+            WHERE qa.quiz.id = :quizId
+            AND qa.enrollment.id = :enrollmentId
+            AND qa.status = :status
+            """)
+    Optional<QuizAttempt> findByQuizAndEnrollmentAndStatus(
+            @Param("quizId") Long quizId,
+            @Param("enrollmentId") Long enrollmentId,
+            @Param("status") AttemptStatus status
+    );
+
+    /**
+     * Count attempts by quiz and enrollment
+     */
+    @Query("""
+            SELECT COUNT(qa) FROM QuizAttempt qa
+            WHERE qa.quiz.id = :quizId
+            AND qa.enrollment.id = :enrollmentId
+            """)
+    Long countByQuizAndEnrollment(
+            @Param("quizId") Long quizId,
+            @Param("enrollmentId") Long enrollmentId
+    );
+
+    /**
+     * Find all attempts by quiz and enrollment (with details)
+     */
+    @Query("""
+            SELECT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            LEFT JOIN FETCH qa.enrollment e
+            LEFT JOIN FETCH e.student
+            WHERE qa.quiz.id = :quizId
+            AND qa.enrollment.id = :enrollmentId
+            ORDER BY qa.attemptNumber DESC
+            """)
+    List<QuizAttempt> findAllByQuizAndEnrollment(
+            @Param("quizId") Long quizId,
+            @Param("enrollmentId") Long enrollmentId
+    );
+
+    /**
+     * Find highest score attempt
+     */
+    @Query("""
+            SELECT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            LEFT JOIN FETCH qa.enrollment e
+            LEFT JOIN FETCH e.student
+            WHERE qa.quiz.id = :quizId
+            AND qa.enrollment.id = :enrollmentId
+            AND qa.status = 'COMPLETED'
+            ORDER BY qa.score DESC
+            LIMIT 1
+            """)
+    Optional<QuizAttempt> findHighestScoreAttempt(
+            @Param("quizId") Long quizId,
+            @Param("enrollmentId") Long enrollmentId
+    );
+
+    /**
+     * Find max attempt number for quiz and enrollment
+     */
+    @Query("""
+            SELECT COALESCE(MAX(qa.attemptNumber), 0)
+            FROM QuizAttempt qa
+            WHERE qa.quiz.id = :quizId
+            AND qa.enrollment.id = :enrollmentId
+            """)
+    Integer findMaxAttemptNumber(
+            @Param("quizId") Long quizId,
+            @Param("enrollmentId") Long enrollmentId
+    );
+}

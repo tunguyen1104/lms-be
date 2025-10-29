@@ -32,9 +32,10 @@ public class QuizUpdateRequest {
     @Min(value = -1, message = "Max attempts must be -1 (unlimited) or greater than 0")
     private Integer maxAttempts;
 
+    @NotNull(message = "Passing Percentage cannot be null")
     @DecimalMin(value = "0.0", message = "Passing Percentage must be at least 0")
     @DecimalMax(value = "100.0", message = "Passing Percentage must not exceed 100")
-    private Integer passingPercentage;
+    private Double passingPercentage;
     
     @NotNull(message = "Scoring method is required")
     private ScoringMethod scoringMethod;

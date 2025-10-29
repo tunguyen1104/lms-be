@@ -13,6 +13,7 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(exclude = {"quiz", "answers"})
 public class Question extends BaseEntity {
 
     @Enumerated(EnumType.STRING)

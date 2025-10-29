@@ -86,6 +86,11 @@ public enum ErrorCode {
     INVALID_QUIZ_TYPE(10010, "Invalid quiz type", HttpStatus.BAD_REQUEST),
     QUIZ_TITLE_ALREADY_EXISTS(10011, "Quiz title already exists", HttpStatus.BAD_REQUEST),
     QUESTION_MUST_HAVE_EXACTLY_ONE_CORRECT_ANSWER(10012, "Question must have exactly one correct answer", HttpStatus.BAD_REQUEST),
+    QUIZ_ATTEMPT_IN_PROGRESS(10013, "Quiz attempt is already in progress", HttpStatus.BAD_REQUEST),
+    INVALID_ANSWER_FOR_QUESTION(10014, "Invalid answer for question", HttpStatus.BAD_REQUEST),
+    MISSING_ANSWERS(10015, "Some questions are not answered", HttpStatus.BAD_REQUEST),
+    TIME_LIMIT_EXCEEDED(10016, "Time limit exceeded for this quiz", HttpStatus.BAD_REQUEST),
+    QUIZ_NOT_AVAILABLE(10017, "Quiz is not available at this time", HttpStatus.BAD_REQUEST),
 
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),

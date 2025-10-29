@@ -28,7 +28,7 @@ public class QuizDetailResponse {
     private LocalDateTime endTime;
     private Integer maxAttempts;
     private ScoringMethod scoringMethod;
-    private Integer passingPercentage;
+    private Double passingPercentage;
     private Integer timeLimitMinutes;
     
     private Boolean isActive;
