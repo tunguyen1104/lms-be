@@ -49,6 +49,9 @@ public class QuizAttemptService {
         // Get quiz with questions
         Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(quizId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+        if (!quiz.getIsActive()) {
+            throw new AppException(ErrorCode.QUIZ_NOT_ACTIVE);
+        }
 
         // Get current user
         User currentUser = authenticationFacade.getAuthenticatedUser();
@@ -58,22 +61,6 @@ public class QuizAttemptService {
                     currentUser.getId(), 
                     Enrollment.Status.APPROVED
             ).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-
-
-        // Verify student is enrolled in the course
-        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
-            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
-        }
-
-        // Check if enrollment is approved
-        if (enrollment.getStatus() != Enrollment.Status.APPROVED) {
-            throw new AppException(ErrorCode.ENROLLMENT_NOT_APPROVED);
-        }
-
-        // Check if quiz is active
-        if (!quiz.getIsActive()) {
-            throw new AppException(ErrorCode.QUIZ_NOT_ACTIVE);
-        }
 
         // Check quiz availability time
         LocalDateTime now = LocalDateTime.now();
