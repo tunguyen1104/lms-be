@@ -143,16 +143,21 @@ public class QuizStatisticsService {
                             .distinct()
                             .count();
 
+                    long studentsCompleted = quizCompleted.stream()
+                            .map(a -> a.getEnrollment().getStudent().getId())
+                            .distinct()
+                            .count();
+
                     int studentsPassed = (int) quizCompleted.stream()
                             .filter(QuizAttempt::getIsPassed)
                             .map(a -> a.getEnrollment().getStudent().getId())
                             .distinct()
                             .count();
 
-                    int studentsFailed = (int) (studentsAttempted - studentsPassed);
+                    int studentsFailed = (int) (studentsCompleted - studentsPassed);
 
-                    double quizPassRate = studentsAttempted > 0 ?
-                            (studentsPassed * 100.0 / studentsAttempted) : 0.0;
+                    double quizPassRate = studentsCompleted > 0 ?
+                            (studentsPassed * 100.0 / studentsCompleted) : 0.0;
 
                     double quizAvgScore = quizCompleted.isEmpty() ? 0.0 :
                             quizCompleted.stream()
@@ -465,7 +470,7 @@ public class QuizStatisticsService {
         int totalAttempts = allAttempts.size();
         int completedCount = completedAttempts.size();
         
-        long totalStudentsAttempted = allAttempts.stream()
+        long studentsCompleted = completedAttempts.stream()
                 .map(a -> a.getEnrollment().getStudent().getId())
                 .distinct()
                 .count();
@@ -476,7 +481,7 @@ public class QuizStatisticsService {
                 .distinct()
                 .count();
 
-        int studentsFailedCount = (int) (totalStudentsAttempted - studentsPassedCount);
+        int studentsFailedCount = (int) (studentsCompleted - studentsPassedCount);
 
         // Score statistics
         List<Double> scores = completedAttempts.stream()
@@ -503,8 +508,8 @@ public class QuizStatisticsService {
                         .average()
                         .orElse(0.0);
 
-        double passRate = totalStudentsAttempted > 0 ?
-                (studentsPassedCount * 100.0 / totalStudentsAttempted) : 0.0;
+        double passRate = studentsCompleted > 0 ?
+                (studentsPassedCount * 100.0 / studentsCompleted) : 0.0;
 
         // Time analytics (in seconds, convert to minutes)
         List<Integer> completionTimes = completedAttempts.stream()
@@ -548,7 +553,7 @@ public class QuizStatisticsService {
                 .quizTitle(quiz.getTitle())
                 .totalAttempts(totalAttempts)
                 .completedAttempts(completedCount)
-                .totalStudentsAttempted((int) totalStudentsAttempted)
+                .totalStudentsAttempted((int) studentsCompleted)
                 .studentsPassedCount(studentsPassedCount)
                 .studentsFailedCount(studentsFailedCount)
                 .averageScore(Math.round(averageScore * 100.0) / 100.0)
