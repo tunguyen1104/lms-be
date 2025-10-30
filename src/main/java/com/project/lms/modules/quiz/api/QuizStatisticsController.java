@@ -1,6 +1,7 @@
 package com.project.lms.modules.quiz.api;
 
 import com.project.lms.modules.quiz.api.dto.response.CourseQuizStatisticsResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuizAnalyticsResponse;
 import com.project.lms.modules.quiz.api.dto.response.StudentQuizHistoryResponse;
 import com.project.lms.modules.quiz.api.dto.response.StudentQuizResultResponse;
 import com.project.lms.modules.quiz.application.QuizStatisticsService;
@@ -75,6 +76,21 @@ public class QuizStatisticsController {
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
                 .message("Student quiz history retrieved successfully")
+                .build();
+    }
+
+    @GetMapping("/quiz/{quizId}/analytics")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(
+            summary = "Get quiz analytics",
+            description = "Get comprehensive analytics for a quiz including difficulty analysis, most missed questions, average completion time, performance distribution, and per-question statistics. Teacher can only view their own courses, Admin can view all."
+    )
+    public ApiResponse<QuizAnalyticsResponse> getQuizAnalytics(@PathVariable Long quizId) {
+        QuizAnalyticsResponse response = quizStatisticsService.getQuizAnalytics(quizId);
+        return ApiResponse.<QuizAnalyticsResponse>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Quiz analytics retrieved successfully")
                 .build();
     }
 }

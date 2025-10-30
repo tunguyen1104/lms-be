@@ -432,4 +432,274 @@ public class QuizStatisticsService {
                 .attempts(attemptResponses)
                 .build();
     }
+
+    @Transactional(readOnly = true)
+    public QuizAnalyticsResponse getQuizAnalytics(Long quizId) {
+        log.info("Getting analytics for quiz: {}", quizId);
+
+        Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Check permission - Teacher can only view their own course's quizzes
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole().getName().toUpperCase();
+
+        if (!UserRole.ADMIN.name().equals(roleName)) {
+            Course course = courseRepository.findById(quiz.getCourseId())
+                    .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+            if (!course.getTeacherId().equals(currentUser.getId())) {
+                throw new AppException(ErrorCode.FORBIDDEN);
+            }
+        }
+
+        // Get all attempts with full details
+        List<QuizAttempt> allAttempts = quizAttemptRepository.findAllByQuizIdWithDetails(quizId);
+
+        // Filter completed attempts for analysis
+        List<QuizAttempt> completedAttempts = allAttempts.stream()
+                .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                .toList();
+
+        // Calculate overall statistics
+        int totalAttempts = allAttempts.size();
+        int completedCount = completedAttempts.size();
+        
+        long totalStudentsAttempted = allAttempts.stream()
+                .map(a -> a.getEnrollment().getStudent().getId())
+                .distinct()
+                .count();
+
+        int studentsPassedCount = (int) completedAttempts.stream()
+                .filter(QuizAttempt::getIsPassed)
+                .map(a -> a.getEnrollment().getStudent().getId())
+                .distinct()
+                .count();
+
+        int studentsFailedCount = (int) (totalStudentsAttempted - studentsPassedCount);
+
+        // Score statistics
+        List<Double> scores = completedAttempts.stream()
+                .map(QuizAttempt::getScore)
+                .sorted()
+                .toList();
+
+        double averageScore = scores.isEmpty() ? 0.0 :
+                scores.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+
+        double highestScore = scores.isEmpty() ? 0.0 :
+                scores.stream().mapToDouble(Double::doubleValue).max().orElse(0.0);
+
+        double lowestScore = scores.isEmpty() ? 0.0 :
+                scores.stream().mapToDouble(Double::doubleValue).min().orElse(0.0);
+
+        double medianScore = calculateMedian(scores);
+        double standardDeviation = calculateStandardDeviation(scores, averageScore);
+
+        // Percentage statistics
+        double averagePercentage = completedAttempts.isEmpty() ? 0.0 :
+                completedAttempts.stream()
+                        .mapToDouble(QuizAttempt::getPercentage)
+                        .average()
+                        .orElse(0.0);
+
+        double passRate = totalStudentsAttempted > 0 ?
+                (studentsPassedCount * 100.0 / totalStudentsAttempted) : 0.0;
+
+        // Time analytics (in seconds, convert to minutes)
+        List<Integer> completionTimes = completedAttempts.stream()
+                .map(QuizAttempt::getTimeSpentSeconds)
+                .filter(Objects::nonNull)
+                .toList();
+
+        double avgCompletionMinutes = completionTimes.isEmpty() ? 0.0 :
+                completionTimes.stream().mapToInt(Integer::intValue).average().orElse(0.0) / 60.0;
+
+        double fastestCompletionMinutes = completionTimes.isEmpty() ? 0.0 :
+                completionTimes.stream().mapToInt(Integer::intValue).min().orElse(0) / 60.0;
+
+        double slowestCompletionMinutes = completionTimes.isEmpty() ? 0.0 :
+                completionTimes.stream().mapToInt(Integer::intValue).max().orElse(0) / 60.0;
+
+        // Difficulty analysis based on pass rate
+        QuizAnalyticsResponse.DifficultyLevel difficulty = estimateDifficulty(passRate);
+        String difficultyReason = getDifficultyReason(passRate, averagePercentage);
+
+        // Question analytics
+        Map<Long, QuizAnalyticsResponse.QuestionAnalyticsItem> questionAnalyticsMap = 
+                analyzeQuestions(quiz, completedAttempts);
+
+        List<QuizAnalyticsResponse.QuestionAnalyticsItem> questionAnalytics = 
+                new ArrayList<>(questionAnalyticsMap.values());
+
+        // Most missed questions (sorted by incorrect rate, top 5)
+        List<QuizAnalyticsResponse.QuestionAnalyticsItem> mostMissedQuestions = 
+                questionAnalytics.stream()
+                        .sorted(Comparator.comparing(QuizAnalyticsResponse.QuestionAnalyticsItem::getCorrectRate))
+                        .limit(5)
+                        .toList();
+
+        // Performance distribution
+        QuizAnalyticsResponse.PerformanceDistribution performanceDistribution = 
+                calculatePerformanceDistribution(completedAttempts);
+
+        return QuizAnalyticsResponse.builder()
+                .quizId(quizId)
+                .quizTitle(quiz.getTitle())
+                .totalAttempts(totalAttempts)
+                .completedAttempts(completedCount)
+                .totalStudentsAttempted((int) totalStudentsAttempted)
+                .studentsPassedCount(studentsPassedCount)
+                .studentsFailedCount(studentsFailedCount)
+                .averageScore(Math.round(averageScore * 100.0) / 100.0)
+                .highestScore(Math.round(highestScore * 100.0) / 100.0)
+                .lowestScore(Math.round(lowestScore * 100.0) / 100.0)
+                .medianScore(Math.round(medianScore * 100.0) / 100.0)
+                .standardDeviation(Math.round(standardDeviation * 100.0) / 100.0)
+                .averagePercentage(Math.round(averagePercentage * 100.0) / 100.0)
+                .passRate(Math.round(passRate * 100.0) / 100.0)
+                .averageCompletionTimeMinutes(Math.round(avgCompletionMinutes * 100.0) / 100.0)
+                .fastestCompletionTimeMinutes(Math.round(fastestCompletionMinutes * 100.0) / 100.0)
+                .slowestCompletionTimeMinutes(Math.round(slowestCompletionMinutes * 100.0) / 100.0)
+                .estimatedDifficulty(difficulty)
+                .difficultyReason(difficultyReason)
+                .questionAnalytics(questionAnalytics)
+                .mostMissedQuestions(mostMissedQuestions)
+                .performanceDistribution(performanceDistribution)
+                .build();
+    }
+
+    // Helper methods
+
+    private double calculateMedian(List<Double> sortedScores) {
+        if (sortedScores.isEmpty()) return 0.0;
+        
+        int size = sortedScores.size();
+        if (size % 2 == 0) {
+            return (sortedScores.get(size / 2 - 1) + sortedScores.get(size / 2)) / 2.0;
+        } else {
+            return sortedScores.get(size / 2);
+        }
+    }
+
+    private double calculateStandardDeviation(List<Double> scores, double mean) {
+        if (scores.size() <= 1) return 0.0;
+        
+        double variance = scores.stream()
+                .mapToDouble(score -> Math.pow(score - mean, 2))
+                .average()
+                .orElse(0.0);
+        
+        return Math.sqrt(variance);
+    }
+
+    private QuizAnalyticsResponse.DifficultyLevel estimateDifficulty(double passRate) {
+        if (passRate >= 90.0) return QuizAnalyticsResponse.DifficultyLevel.VERY_EASY;
+        if (passRate >= 75.0) return QuizAnalyticsResponse.DifficultyLevel.EASY;
+        if (passRate >= 50.0) return QuizAnalyticsResponse.DifficultyLevel.MODERATE;
+        if (passRate >= 25.0) return QuizAnalyticsResponse.DifficultyLevel.HARD;
+        return QuizAnalyticsResponse.DifficultyLevel.VERY_HARD;
+    }
+
+    private String getDifficultyReason(double passRate, double avgPercentage) {
+        if (passRate >= 90.0) {
+            return String.format("Very easy quiz - %.1f%% pass rate, %.1f%% average score", passRate, avgPercentage);
+        } else if (passRate >= 75.0) {
+            return String.format("Easy quiz - %.1f%% pass rate, %.1f%% average score", passRate, avgPercentage);
+        } else if (passRate >= 50.0) {
+            return String.format("Moderate difficulty - %.1f%% pass rate, %.1f%% average score", passRate, avgPercentage);
+        } else if (passRate >= 25.0) {
+            return String.format("Hard quiz - %.1f%% pass rate, %.1f%% average score", passRate, avgPercentage);
+        } else {
+            return String.format("Very hard quiz - %.1f%% pass rate, %.1f%% average score", passRate, avgPercentage);
+        }
+    }
+
+    private Map<Long, QuizAnalyticsResponse.QuestionAnalyticsItem> analyzeQuestions(
+            Quiz quiz, List<QuizAttempt> completedAttempts) {
+        
+        Map<Long, QuizAnalyticsResponse.QuestionAnalyticsItem> analyticsMap = new HashMap<>();
+
+        // Initialize analytics for all questions
+        for (Question question : quiz.getQuestions()) {
+            analyticsMap.put(question.getId(), QuizAnalyticsResponse.QuestionAnalyticsItem.builder()
+                    .questionId(question.getId())
+                    .questionText(question.getQuestionText())
+                    .totalAnswered(0)
+                    .correctCount(0)
+                    .incorrectCount(0)
+                    .correctRate(0.0)
+                    .averageTimeSpentSeconds(0.0)
+                    .difficultyScore(0.0)
+                    .build());
+        }
+
+        // Analyze each attempt's answers
+        for (QuizAttempt attempt : completedAttempts) {
+            if (attempt.getAttemptAnswers() == null) continue;
+
+            for (QuizAttemptAnswer attemptAnswer : attempt.getAttemptAnswers()) {
+                Long questionId = attemptAnswer.getQuestion().getId();
+                QuizAnalyticsResponse.QuestionAnalyticsItem item = analyticsMap.get(questionId);
+                
+                if (item != null) {
+                    item.setTotalAnswered(item.getTotalAnswered() + 1);
+                    
+                    if (Boolean.TRUE.equals(attemptAnswer.getIsCorrect())) {
+                        item.setCorrectCount(item.getCorrectCount() + 1);
+                    } else {
+                        item.setIncorrectCount(item.getIncorrectCount() + 1);
+                    }
+                }
+            }
+        }
+
+        // Calculate rates and difficulty scores
+        for (QuizAnalyticsResponse.QuestionAnalyticsItem item : analyticsMap.values()) {
+            if (item.getTotalAnswered() > 0) {
+                double correctRate = (item.getCorrectCount() * 100.0) / item.getTotalAnswered();
+                item.setCorrectRate(Math.round(correctRate * 100.0) / 100.0);
+                
+                // Difficulty score: inverse of correct rate (higher = harder)
+                double difficultyScore = 100.0 - correctRate;
+                item.setDifficultyScore(Math.round(difficultyScore * 100.0) / 100.0);
+            }
+        }
+
+        return analyticsMap;
+    }
+
+    private QuizAnalyticsResponse.PerformanceDistribution calculatePerformanceDistribution(
+            List<QuizAttempt> completedAttempts) {
+        
+        int excellent = 0;      // 90-100%
+        int good = 0;           // 80-89%
+        int satisfactory = 0;   // 70-79%
+        int needsImprovement = 0; // 60-69%
+        int poor = 0;           // < 60%
+
+        for (QuizAttempt attempt : completedAttempts) {
+            double percentage = attempt.getPercentage();
+            
+            if (percentage >= 90.0) {
+                excellent++;
+            } else if (percentage >= 80.0) {
+                good++;
+            } else if (percentage >= 70.0) {
+                satisfactory++;
+            } else if (percentage >= 60.0) {
+                needsImprovement++;
+            } else {
+                poor++;
+            }
+        }
+
+        return QuizAnalyticsResponse.PerformanceDistribution.builder()
+                .excellent(excellent)
+                .good(good)
+                .satisfactory(satisfactory)
+                .needsImprovement(needsImprovement)
+                .poor(poor)
+                .build();
+    }
 }
