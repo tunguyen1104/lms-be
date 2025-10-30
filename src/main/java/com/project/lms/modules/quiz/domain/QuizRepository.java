@@ -45,5 +45,8 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @Query("SELECT q FROM Quiz q LEFT JOIN FETCH q.questions WHERE q.lessonId = :lessonId ORDER BY q.createdAt DESC")
     List<Quiz> findAllByLessonIdWithQuestions(@Param("lessonId") Long lessonId);
 
+    @Query("SELECT q FROM Quiz q LEFT JOIN FETCH q.questions WHERE q.courseId = :courseId ORDER BY q.createdAt DESC")
+    List<Quiz> findAllByCourseIdWithQuestions(@Param("courseId") Long courseId);
+
     boolean existsByTitleIgnoreCase(String title);
 }
