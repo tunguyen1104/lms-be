@@ -1,6 +1,7 @@
 package com.project.lms.modules.quiz.api;
 
 import com.project.lms.modules.quiz.api.dto.response.CourseQuizStatisticsResponse;
+import com.project.lms.modules.quiz.api.dto.response.StudentQuizResultResponse;
 import com.project.lms.modules.quiz.application.QuizStatisticsService;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -8,6 +9,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/quiz-statistics")
@@ -33,6 +36,25 @@ public class QuizStatisticsController {
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
                 .message("Course quiz statistics retrieved successfully")
+                .build();
+    }
+
+    /**
+     * Get quiz results for all students in course
+     * Teacher/Admin only
+     */
+    @GetMapping("/course/{courseId}/students-results")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(
+            summary = "Get all students quiz results",
+            description = "Get quiz results for all students in a course with detailed per-student and per-quiz breakdown. Teacher can only view their own courses, Admin can view all."
+    )
+    public ApiResponse<List<StudentQuizResultResponse>> getAllStudentQuizResults(@PathVariable Long courseId) {
+        List<StudentQuizResultResponse> response = quizStatisticsService.getAllStudentQuizResults(courseId);
+        return ApiResponse.<List<StudentQuizResultResponse>>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Student quiz results retrieved successfully")
                 .build();
     }
 }

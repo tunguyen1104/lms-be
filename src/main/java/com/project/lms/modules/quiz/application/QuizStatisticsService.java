@@ -196,4 +196,153 @@ public class QuizStatisticsService {
                 .quizStatistics(quizStatistics)
                 .build();
     }
+
+    @Transactional(readOnly = true)
+    public List<StudentQuizResultResponse> getAllStudentQuizResults(Long courseId) {
+        log.info("Getting all student quiz results for course: {}", courseId);
+
+        // Check permission
+        checkTeacherOrAdminPermission(courseId);
+
+        // Verify course exists
+        courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        // Get all quizzes (1 query)
+        List<Quiz> quizzes = quizRepository.findAllByCourseIdWithQuestions(courseId);
+
+        // Get all attempts with student details (1 query with JOIN FETCH)
+        List<QuizAttempt> allAttempts = quizAttemptRepository.findAllByCourseId(courseId);
+
+        // Get all approved enrollments (1 query with JOIN FETCH)
+        List<Enrollment> enrollments = enrollmentRepository
+                .findAllByCourseIdAndStatus(courseId, Enrollment.Status.APPROVED);
+
+        // Group attempts by student (no additional queries)
+        Map<Long, List<QuizAttempt>> attemptsByStudent = allAttempts.stream()
+                .collect(Collectors.groupingBy(a -> a.getEnrollment().getStudent().getId()));
+
+        // Build response for each enrolled student
+        List<StudentQuizResultResponse> results = enrollments.stream()
+                .map(enrollment -> {
+                    User student = enrollment.getStudent();
+                    Long studentId = student.getId();
+                    List<QuizAttempt> studentAttempts = attemptsByStudent.getOrDefault(studentId, Collections.emptyList());
+
+                    // Calculate student statistics
+                    long quizzesAttempted = studentAttempts.stream()
+                            .map(a -> a.getQuiz().getId())
+                            .distinct()
+                            .count();
+
+                    List<QuizAttempt> completedAttempts = studentAttempts.stream()
+                            .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                            .toList();
+
+                    long quizzesCompleted = completedAttempts.stream()
+                            .map(a -> a.getQuiz().getId())
+                            .distinct()
+                            .count();
+
+                    long quizzesPassed = completedAttempts.stream()
+                            .filter(QuizAttempt::getIsPassed)
+                            .map(a -> a.getQuiz().getId())
+                            .distinct()
+                            .count();
+
+                    long quizzesFailed = quizzesCompleted - quizzesPassed;
+
+                    double avgScore = completedAttempts.isEmpty() ? 0.0 :
+                            completedAttempts.stream()
+                                    .mapToDouble(QuizAttempt::getScore)
+                                    .average()
+                                    .orElse(0.0);
+
+                    double avgPercentage = completedAttempts.isEmpty() ? 0.0 :
+                            completedAttempts.stream()
+                                    .mapToDouble(QuizAttempt::getPercentage)
+                                    .average()
+                                    .orElse(0.0);
+
+                    double overallPassRate = quizzesCompleted > 0 ?
+                            (quizzesPassed * 100.0 / quizzesCompleted) : 0.0;
+
+                    // Build quiz results for this student
+                    Map<Long, List<QuizAttempt>> attemptsByQuiz = studentAttempts.stream()
+                            .collect(Collectors.groupingBy(a -> a.getQuiz().getId()));
+
+                    List<StudentQuizResultResponse.QuizResultItem> quizResults = quizzes.stream()
+                            .map(quiz -> {
+                                List<QuizAttempt> quizAttempts = attemptsByQuiz.getOrDefault(quiz.getId(), Collections.emptyList());
+
+                                if (quizAttempts.isEmpty()) {
+                                    return StudentQuizResultResponse.QuizResultItem.builder()
+                                            .quizId(quiz.getId())
+                                            .quizTitle(quiz.getTitle())
+                                            .totalAttempts(0)
+                                            .bestAttemptNumber(null)
+                                            .bestScore(0.0)
+                                            .bestPercentage(0.0)
+                                            .isPassed(false)
+                                            .averageScore(0.0)
+                                            .averagePercentage(0.0)
+                                            .build();
+                                }
+
+                                // Find best attempt
+                                QuizAttempt bestAttempt = quizAttempts.stream()
+                                        .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                                        .max(Comparator.comparing(QuizAttempt::getScore))
+                                        .orElse(null);
+
+                                List<QuizAttempt> completedQuizAttempts = quizAttempts.stream()
+                                        .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                                        .toList();
+
+                                double quizAvgScore = completedQuizAttempts.isEmpty() ? 0.0 :
+                                        completedQuizAttempts.stream()
+                                                .mapToDouble(QuizAttempt::getScore)
+                                                .average()
+                                                .orElse(0.0);
+
+                                double quizAvgPercentage = completedQuizAttempts.isEmpty() ? 0.0 :
+                                        completedQuizAttempts.stream()
+                                                .mapToDouble(QuizAttempt::getPercentage)
+                                                .average()
+                                                .orElse(0.0);
+
+                                return StudentQuizResultResponse.QuizResultItem.builder()
+                                        .quizId(quiz.getId())
+                                        .quizTitle(quiz.getTitle())
+                                        .totalAttempts(quizAttempts.size())
+                                        .bestAttemptNumber(bestAttempt != null ? bestAttempt.getAttemptNumber() : null)
+                                        .bestScore(bestAttempt != null ? bestAttempt.getScore() : 0.0)
+                                        .bestPercentage(bestAttempt != null ? bestAttempt.getPercentage() : 0.0)
+                                        .isPassed(bestAttempt != null && bestAttempt.getIsPassed())
+                                        .averageScore(Math.round(quizAvgScore * 100.0) / 100.0)
+                                        .averagePercentage(Math.round(quizAvgPercentage * 100.0) / 100.0)
+                                        .build();
+                            })
+                            .collect(Collectors.toList());
+
+                    return StudentQuizResultResponse.builder()
+                            .studentId(studentId)
+                            .studentName(student.getFullName())
+                            .studentEmail(student.getEmail())
+                            .totalQuizzes(quizzes.size())
+                            .quizzesAttempted((int) quizzesAttempted)
+                            .quizzesCompleted((int) quizzesCompleted)
+                            .quizzesPassed((int) quizzesPassed)
+                            .quizzesFailed((int) quizzesFailed)
+                            .averageScore(Math.round(avgScore * 100.0) / 100.0)
+                            .averagePercentage(Math.round(avgPercentage * 100.0) / 100.0)
+                            .overallPassRate(Math.round(overallPassRate * 100.0) / 100.0)
+                            .quizResults(quizResults)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        log.info("Retrieved quiz results for {} students", results.size());
+        return results;
+    }
 }
