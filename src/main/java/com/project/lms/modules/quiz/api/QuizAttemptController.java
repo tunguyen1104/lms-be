@@ -1,6 +1,5 @@
 package com.project.lms.modules.quiz.api;
 
-import com.project.lms.modules.quiz.api.dto.request.StartQuizRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.application.QuizAttemptService;
@@ -8,6 +7,7 @@ import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -25,12 +25,13 @@ public class QuizAttemptController {
     /**
      * Start a new quiz attempt
      * Student only - can start quiz they are enrolled in
+     * enrollmentId is optional and will be auto-resolved from authenticated user if not provided
      */
-    @PostMapping("/start")
+    @PostMapping("/quiz/{quizId}/start")
     @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Start a quiz", description = "Start a new quiz attempt or return existing in-progress attempt")
-    public ApiResponse<StartQuizResponse> startQuiz(@Valid @RequestBody StartQuizRequest request) {
-        StartQuizResponse response = quizAttemptService.startQuiz(request.getQuizId(), request.getEnrollmentId());
+    @Operation(summary = "Start a quiz", description = "Start a new quiz attempt or return existing in-progress attempt. enrollmentId is optional.")
+    public ApiResponse<StartQuizResponse> startQuiz(@NotNull @PathVariable Long quizId) {
+        StartQuizResponse response = quizAttemptService.startQuiz(quizId);
         return ApiResponse.<StartQuizResponse>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
@@ -39,16 +40,13 @@ public class QuizAttemptController {
 
     /**
      * Get current in-progress attempt
-     * Student only
+     * Student only - automatically resolves enrollment from authenticated user
      */
     @GetMapping("/quiz/{quizId}/current")
     @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Get current attempt", description = "Get current in-progress attempt for a quiz")
-    public ApiResponse<QuizAttemptResponse> getCurrentAttempt(
-            @PathVariable Long quizId,
-            @RequestParam Long enrollmentId
-    ) {
-        QuizAttemptResponse response = quizAttemptService.getCurrentAttempt(quizId, enrollmentId);
+    @Operation(summary = "Get current attempt", description = "Get current in-progress attempt for a quiz (auto-resolves enrollment)")
+    public ApiResponse<QuizAttemptResponse> getCurrentAttempt(@PathVariable Long quizId) {
+        QuizAttemptResponse response = quizAttemptService.getCurrentAttempt(quizId);
         return ApiResponse.<QuizAttemptResponse>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
@@ -57,16 +55,13 @@ public class QuizAttemptController {
 
     /**
      * Get attempt history for a quiz
-     * Student only - can view their own history
+     * Student only - can view their own history (auto-resolves enrollment)
      */
     @GetMapping("/quiz/{quizId}/history")
     @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Get attempt history", description = "Get all attempts history for a quiz")
-    public ApiResponse<List<QuizAttemptResponse>> getAttemptHistory(
-            @PathVariable Long quizId,
-            @RequestParam Long enrollmentId
-    ) {
-        List<QuizAttemptResponse> response = quizAttemptService.getAttemptHistory(quizId, enrollmentId);
+    @Operation(summary = "Get attempt history", description = "Get all attempts history for a quiz (auto-resolves enrollment)")
+    public ApiResponse<List<QuizAttemptResponse>> getAttemptHistory(@PathVariable Long quizId) {
+        List<QuizAttemptResponse> response = quizAttemptService.getAttemptHistory(quizId);
         return ApiResponse.<List<QuizAttemptResponse>>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
@@ -92,16 +87,13 @@ public class QuizAttemptController {
 
     /**
      * Get highest score for a quiz
-     * Student only - can view their own highest score
+     * Student only - can view their own highest score (auto-resolves enrollment)
      */
     @GetMapping("/quiz/{quizId}/highest-score")
     @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Get highest score", description = "Get highest score attempt for a quiz")
-    public ApiResponse<QuizAttemptResponse> getHighestScore(
-            @PathVariable Long quizId,
-            @RequestParam Long enrollmentId
-    ) {
-        QuizAttemptResponse response = quizAttemptService.getHighestScore(quizId, enrollmentId);
+    @Operation(summary = "Get highest score", description = "Get highest score attempt for a quiz (auto-resolves enrollment)")
+    public ApiResponse<QuizAttemptResponse> getHighestScore(@PathVariable Long quizId) {
+        QuizAttemptResponse response = quizAttemptService.getHighestScore(quizId);
         return ApiResponse.<QuizAttemptResponse>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)

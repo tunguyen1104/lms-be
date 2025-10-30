@@ -68,4 +68,15 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findAllByCourseIdAndStatus(
             @Param("courseId") Long courseId,
             @Param("status") Enrollment.Status status);
+
+    @Query("SELECT e FROM Enrollment e " +
+            "JOIN FETCH e.course c " +
+            "JOIN FETCH e.student s " +
+            "WHERE e.course.id = :courseId " +
+            "AND e.student.id = :studentId " +
+            "AND e.status = :status")
+    Optional<Enrollment> findByCourseIdAndStudentIdAndStatus(
+            @Param("courseId") Long courseId,
+            @Param("studentId") Long studentId,
+            @Param("status") Enrollment.Status status);
 }

@@ -144,29 +144,16 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public Page<QuizResponse> getQuizzesByCourse(Long courseId, int page, int size, QuizType quizType, String title) {
-        log.info("Getting quizzes for course: {}", courseId);
+    public Page<QuizResponse> getQuizzesByCourse(Long courseId, int page, int size, Long lessonId, QuizType quizType, String title) {
+        log.info("Getting quizzes for course: {} with filters - lessonId: {}, quizType: {}, title: {}", 
+                courseId, lessonId, quizType, title);
 
         int pageNumber = Math.max(0, page - 1);
         Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").descending());
 
-        Page<Quiz> quizzes = quizRepository.findByCourseId(courseId, title, quizType, pageable);
+        Page<Quiz> quizzes = quizRepository.findByCourseId(courseId, lessonId, title, quizType, pageable);
 
         return quizzes.map(quizMapper::toResponse);
-    }
-
-    @Transactional(readOnly = true)
-    public List<QuizResponse> getAllQuizzesByLessonId(Long lessonId) {
-        log.info("Getting all quizzes for lesson: {}", lessonId);
-
-        lessonRepository.findById(lessonId)
-                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
-
-        List<Quiz> quizzes = quizRepository.findAllByLessonIdWithQuestions(lessonId);
-
-        return quizzes.stream()
-                .map(quizMapper::toResponse)
-                .toList();
     }
 
     @Transactional
