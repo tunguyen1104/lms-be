@@ -40,26 +40,25 @@ public class QuizAttemptService {
     QuizAttemptMapper quizAttemptMapper;
     AuthenticationFacade authenticationFacade;
 
-    private void checkCurrentUser(Long userId) {
-        User currentUser = authenticationFacade.getAuthenticatedUser();
-        if (!currentUser.getId().equals(userId)) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-    }
-
     /**
      * Start a new quiz attempt
+     * If enrollmentId is not provided, it will be automatically resolved from authenticated user and quiz's courseId
      */
     @Transactional
-    public StartQuizResponse startQuiz(Long quizId, Long enrollmentId) {
+    public StartQuizResponse startQuiz(Long quizId) {
         // Get quiz with questions
         Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(quizId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
-        // Get enrollment with student
-        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-        this.checkCurrentUser(enrollment.getStudent().getId());
+        // Get current user
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
+                    quiz.getCourseId(), 
+                    currentUser.getId(), 
+                    Enrollment.Status.APPROVED
+            ).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
 
         // Verify student is enrolled in the course
         if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
@@ -87,7 +86,7 @@ public class QuizAttemptService {
 
         // Check for existing in-progress attempt
         QuizAttempt existingAttempt = quizAttemptRepository
-                .findByQuizAndEnrollmentAndStatus(quizId, enrollmentId, AttemptStatus.IN_PROGRESS)
+                .findByQuizAndEnrollmentAndStatus(quizId, enrollment.getId(), AttemptStatus.IN_PROGRESS)
                 .orElse(null);
 
         if (existingAttempt != null) {
@@ -101,14 +100,14 @@ public class QuizAttemptService {
 
         // Check max attempts
         if (quiz.getMaxAttempts() != null && quiz.getMaxAttempts() != -1) {
-            Long attemptCount = quizAttemptRepository.countByQuizAndEnrollment(quizId, enrollmentId);
+            Long attemptCount = quizAttemptRepository.countByQuizAndEnrollment(quizId, enrollment.getId());
             if (attemptCount >= quiz.getMaxAttempts()) {
                 throw new AppException(ErrorCode.MAX_ATTEMPTS_REACHED);
             }
         }
 
         // Get next attempt number
-        Integer nextAttemptNumber = quizAttemptRepository.findMaxAttemptNumber(quizId, enrollmentId) + 1;
+        Integer nextAttemptNumber = quizAttemptRepository.findMaxAttemptNumber(quizId, enrollment.getId()) + 1;
 
         // Create new attempt
         QuizAttempt newAttempt = QuizAttempt.builder()
@@ -141,24 +140,27 @@ public class QuizAttemptService {
 
     /**
      * Get current in-progress attempt
+     * Automatically resolves enrollment from authenticated user and quiz's courseId
      */
     @Transactional(readOnly = true)
-    public QuizAttemptResponse getCurrentAttempt(Long quizId, Long enrollmentId) {
-        // Verify enrollment
-        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-        this.checkCurrentUser(enrollment.getStudent().getId());
-        // Verify quiz exists and belongs to course
+    public QuizAttemptResponse getCurrentAttempt(Long quizId) {
+        // Get current user
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+
+        // Verify quiz exists
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
-        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
-            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
-        }
+        // Get enrollment for current user and quiz's course
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
+                quiz.getCourseId(),
+                currentUser.getId(),
+                Enrollment.Status.APPROVED
+        ).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
         // Get current attempt
         QuizAttempt currentAttempt = quizAttemptRepository
-                .findByQuizAndEnrollmentAndStatus(quizId, enrollmentId, AttemptStatus.IN_PROGRESS)
+                .findByQuizAndEnrollmentAndStatus(quizId, enrollment.getId(), AttemptStatus.IN_PROGRESS)
                 .orElse(null);
 
         if (currentAttempt == null) {
@@ -170,24 +172,26 @@ public class QuizAttemptService {
 
     /**
      * Get attempt history for a quiz
+     * Automatically resolves enrollment from authenticated user and quiz's courseId
      */
     @Transactional(readOnly = true)
-    public List<QuizAttemptResponse> getAttemptHistory(Long quizId, Long enrollmentId) {
-        // Verify enrollment
-        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-        this.checkCurrentUser(enrollment.getStudent().getId());
+    public List<QuizAttemptResponse> getAttemptHistory(Long quizId) {
+        // Get current user
+        User currentUser = authenticationFacade.getAuthenticatedUser();
 
-        // Verify quiz exists and belongs to course
+        // Verify quiz exists
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
-        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
-            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
-        }
+        // Get enrollment for current user and quiz's course
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
+                quiz.getCourseId(),
+                currentUser.getId(),
+                Enrollment.Status.APPROVED
+        ).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
         // Get all attempts
-        List<QuizAttempt> attempts = quizAttemptRepository.findAllByQuizAndEnrollment(quizId, enrollmentId);
+        List<QuizAttempt> attempts = quizAttemptRepository.findAllByQuizAndEnrollment(quizId, enrollment.getId());
 
         return attempts.stream()
                 .map(quizAttemptMapper::toAttemptResponse)
@@ -329,25 +333,27 @@ public class QuizAttemptService {
 
     /**
      * Get highest score for a quiz
+     * Automatically resolves enrollment from authenticated user and quiz's courseId
      */
     @Transactional(readOnly = true)
-    public QuizAttemptResponse getHighestScore(Long quizId, Long enrollmentId) {
-        // Verify enrollment
-        Enrollment enrollment = enrollmentRepository.findByIdWithCourseAndWithStudent(enrollmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-        this.checkCurrentUser(enrollment.getStudent().getId());
+    public QuizAttemptResponse getHighestScore(Long quizId) {
+        // Get current user
+        User currentUser = authenticationFacade.getAuthenticatedUser();
 
-        // Verify quiz exists and belongs to course
+        // Verify quiz exists
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
-        if (!enrollment.getCourse().getId().equals(quiz.getCourseId())) {
-            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
-        }
+        // Get enrollment for current user and quiz's course
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
+                quiz.getCourseId(),
+                currentUser.getId(),
+                Enrollment.Status.APPROVED
+        ).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
         // Get highest score attempt
         QuizAttempt highestAttempt = quizAttemptRepository
-                .findHighestScoreAttempt(quizId, enrollmentId)
+                .findHighestScoreAttempt(quizId, enrollment.getId())
                 .orElse(null);
 
         if (highestAttempt == null) {
