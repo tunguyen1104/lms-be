@@ -62,38 +62,23 @@ public class QuizController {
         );
     }
 
-    @Operation(summary = "Get quizzes by course", description = "Get all quizzes for a specific course with pagination")
+    @Operation(summary = "Get quizzes by course", description = "Get all quizzes for a specific course with pagination and optional filters (lessonId, title, quizType)")
     @GetMapping("/course/{courseId}")
     public ResponseEntity<?> getQuizzesByCourse(
             @PathVariable @NotNull Long courseId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) Long lessonId,
             @RequestParam(required = false) String title,
             @RequestParam(required = false) QuizType quizType) {
-        log.info("Request to get quizzes for course: {}", courseId);
+        log.info("Request to get quizzes for course: {} with lessonId filter: {}", courseId, lessonId);
 
-        var quizPage = quizService.getQuizzesByCourse(courseId, page, size, quizType, title);
+        var quizPage = quizService.getQuizzesByCourse(courseId, page, size, lessonId, quizType, title);
 
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
                         .data(quizPage)
-                        .message("Quizzes retrieved successfully")
-                        .build()
-        );
-    }
-
-    @Operation(summary = "Get all quizzes by lesson ID", description = "Get all quizzes for a specific lesson")
-    @GetMapping("/list/lesson/{lessonId}")
-    public ResponseEntity<?> getAllQuizzesByLessonId(@PathVariable @NotNull Long lessonId) {
-        log.info("Request to get all quizzes for lesson: {}", lessonId);
-
-        var quizzes = quizService.getAllQuizzesByLessonId(lessonId);
-
-        return ResponseEntity.ok(
-                ApiResponse.builder()
-                        .status(ApiResponse.Status.SUCCESS)
-                        .data(quizzes)
                         .message("Quizzes retrieved successfully")
                         .build()
         );

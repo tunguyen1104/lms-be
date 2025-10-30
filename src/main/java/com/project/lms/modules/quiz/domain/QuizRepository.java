@@ -27,23 +27,23 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
 
     @Query(value = "SELECT q FROM Quiz q " +
             "WHERE q.courseId = :courseId " +
-            "AND (:quizType IS NULL OR q.quizType = :quizType)" +
+            "AND (:lessonId IS NULL OR q.lessonId = :lessonId) " +
+            "AND (:quizType IS NULL OR q.quizType = :quizType) " +
             "AND (:title IS NULL OR LOWER(q.title) LIKE LOWER(CONCAT('%', :title, '%')))",
 
             countQuery = "SELECT count(q) FROM Quiz q " +
                     "WHERE q.courseId = :courseId " +
-                    "AND (:quizType IS NULL OR q.quizType = :quizType)" +
+                    "AND (:lessonId IS NULL OR q.lessonId = :lessonId) " +
+                    "AND (:quizType IS NULL OR q.quizType = :quizType) " +
                     "AND (:title IS NULL OR LOWER(q.title) LIKE LOWER(CONCAT('%', :title, '%')))")
     @EntityGraph(attributePaths = "questions")
     Page<Quiz> findByCourseId(
             @Param("courseId") Long courseId,
+            @Param("lessonId") Long lessonId,
             @Param("title") String title,
             @Param("quizType") QuizType quizType,
             Pageable pageable
     );
-
-    @Query("SELECT q FROM Quiz q LEFT JOIN FETCH q.questions WHERE q.lessonId = :lessonId ORDER BY q.createdAt DESC")
-    List<Quiz> findAllByLessonIdWithQuestions(@Param("lessonId") Long lessonId);
 
     @Query("SELECT q FROM Quiz q LEFT JOIN FETCH q.questions WHERE q.courseId = :courseId ORDER BY q.createdAt DESC")
     List<Quiz> findAllByCourseIdWithQuestions(@Param("courseId") Long courseId);
