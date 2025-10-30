@@ -133,4 +133,18 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             ORDER BY qa.submittedAt DESC
             """)
     List<QuizAttempt> findAllByCourseId(@Param("courseId") Long courseId);
+
+    @Query("""
+            SELECT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            LEFT JOIN FETCH qa.enrollment e
+            LEFT JOIN FETCH e.student s
+            WHERE q.courseId = :courseId
+            AND s.id = :studentId
+            ORDER BY qa.submittedAt DESC
+            """)
+    List<QuizAttempt> findAllByCourseIdAndStudentId(
+            @Param("courseId") Long courseId,
+            @Param("studentId") Long studentId
+    );
 }

@@ -6,7 +6,9 @@ import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.domain.*;
+import com.project.lms.modules.quiz.mapper.QuizAttemptMapper;
 import com.project.lms.modules.user.domain.User;
+import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.modules.user.domain.UserRole;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
@@ -31,6 +33,8 @@ public class QuizStatisticsService {
     QuizRepository quizRepository;
     EnrollmentRepository enrollmentRepository;
     CourseRepository courseRepository;
+    UserRepository userRepository;
+    QuizAttemptMapper quizAttemptMapper;
     AuthenticationFacade authenticationFacade;
 
     private void checkTeacherOrAdminPermission(Long courseId) {
@@ -344,5 +348,88 @@ public class QuizStatisticsService {
 
         log.info("Retrieved quiz results for {} students", results.size());
         return results;
+    }
+
+    @Transactional(readOnly = true)
+    public StudentQuizHistoryResponse getStudentQuizHistory(Long courseId, Long studentId) {
+        log.info("Getting quiz history for student {} in course {}", studentId, courseId);
+
+        // Check permission
+        checkTeacherOrAdminPermission(courseId);
+
+        // Verify course exists
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        // Verify student exists
+        User student = userRepository.findById(studentId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        // Verify student is enrolled in course
+        if (!enrollmentRepository.existsByCourseIdAndStudentIdAndStatus(
+                courseId, studentId, Enrollment.Status.APPROVED)) {
+            throw new AppException(ErrorCode.STUDENT_NOT_ENROLLED);
+        }
+
+        // Get all attempts for this student in this course
+        List<QuizAttempt> attempts = quizAttemptRepository.findAllByCourseIdAndStudentId(courseId, studentId);
+
+        // Calculate statistics
+        int totalAttempts = attempts.size();
+        List<QuizAttempt> completedAttempts = attempts.stream()
+                .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                .toList();
+
+        int completedCount = completedAttempts.size();
+        int passedCount = (int) completedAttempts.stream()
+                .filter(QuizAttempt::getIsPassed)
+                .count();
+        int failedCount = completedCount - passedCount;
+
+        double avgScore = completedAttempts.isEmpty() ? 0.0 :
+                completedAttempts.stream()
+                        .mapToDouble(QuizAttempt::getScore)
+                        .average()
+                        .orElse(0.0);
+
+        double avgPercentage = completedAttempts.isEmpty() ? 0.0 :
+                completedAttempts.stream()
+                        .mapToDouble(QuizAttempt::getPercentage)
+                        .average()
+                        .orElse(0.0);
+
+        double highestScore = completedAttempts.isEmpty() ? 0.0 :
+                completedAttempts.stream()
+                        .mapToDouble(QuizAttempt::getScore)
+                        .max()
+                        .orElse(0.0);
+
+        double lowestScore = completedAttempts.isEmpty() ? 0.0 :
+                completedAttempts.stream()
+                        .mapToDouble(QuizAttempt::getScore)
+                        .min()
+                        .orElse(0.0);
+
+        // Map to response DTOs (no additional queries - use loaded data)
+        List<QuizAttemptResponse> attemptResponses = attempts.stream()
+                .map(quizAttemptMapper::toAttemptResponse)
+                .collect(Collectors.toList());
+
+        return StudentQuizHistoryResponse.builder()
+                .studentId(studentId)
+                .studentName(student.getFullName())
+                .studentEmail(student.getEmail())
+                .courseId(courseId)
+                .courseName(course.getTitle())
+                .totalAttempts(totalAttempts)
+                .completedAttempts(completedCount)
+                .passedAttempts(passedCount)
+                .failedAttempts(failedCount)
+                .averageScore(Math.round(avgScore * 100.0) / 100.0)
+                .averagePercentage(Math.round(avgPercentage * 100.0) / 100.0)
+                .highestScore(Math.round(highestScore * 100.0) / 100.0)
+                .lowestScore(Math.round(lowestScore * 100.0) / 100.0)
+                .attempts(attemptResponses)
+                .build();
     }
 }

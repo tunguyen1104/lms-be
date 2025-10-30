@@ -1,6 +1,7 @@
 package com.project.lms.modules.quiz.api;
 
 import com.project.lms.modules.quiz.api.dto.response.CourseQuizStatisticsResponse;
+import com.project.lms.modules.quiz.api.dto.response.StudentQuizHistoryResponse;
 import com.project.lms.modules.quiz.api.dto.response.StudentQuizResultResponse;
 import com.project.lms.modules.quiz.application.QuizStatisticsService;
 import com.project.lms.shared.api.ApiResponse;
@@ -55,6 +56,25 @@ public class QuizStatisticsController {
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
                 .message("Student quiz results retrieved successfully")
+                .build();
+    }
+
+    /**
+     * Get quiz history for a specific student in course
+     * Teacher/Admin only
+     */
+    @GetMapping("/course/{courseId}/student/{studentId}/history")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(
+            summary = "Get student quiz history",
+            description = "Get detailed quiz attempt history for a specific student in a course. Teacher can only view their own courses, Admin can view all."
+    )
+    public ApiResponse<StudentQuizHistoryResponse> getStudentQuizHistory(@PathVariable Long courseId, @PathVariable Long studentId) {
+        StudentQuizHistoryResponse response = quizStatisticsService.getStudentQuizHistory(courseId, studentId);
+        return ApiResponse.<StudentQuizHistoryResponse>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Student quiz history retrieved successfully")
                 .build();
     }
 }

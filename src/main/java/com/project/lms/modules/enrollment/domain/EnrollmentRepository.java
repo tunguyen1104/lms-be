@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -58,5 +59,13 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     boolean existsByCourseIdAndStudentIdAndStatus(
             @Param("courseId") Long courseId, 
             @Param("studentId") Long studentId, 
+            @Param("status") Enrollment.Status status);
+
+    @Query("SELECT e FROM Enrollment e " +
+            "JOIN FETCH e.student s " +
+            "WHERE e.course.id = :courseId " +
+            "AND e.status = :status")
+    List<Enrollment> findAllByCourseIdAndStatus(
+            @Param("courseId") Long courseId,
             @Param("status") Enrollment.Status status);
 }
