@@ -3,6 +3,7 @@ package com.project.lms.modules.quiz.application;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.quiz.api.dto.request.QuizAttemptAnswerRequest;
+import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.domain.*;
@@ -360,5 +361,76 @@ public class QuizAttemptService {
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
 
         return quizAttemptMapper.toDetailResponse(attempt);
+    }
+
+    @Transactional
+    public void saveQuizProgress(Long attemptId, SaveProgressRequest request) {
+        log.info("Saving progress for quiz attempt: {} with {} answers", attemptId, request.getAnswers().size());
+
+        QuizAttempt attempt = quizAttemptRepository.findByIdWithDetails(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
+
+        // Verify current user is the owner
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        if (!attempt.getEnrollment().getStudent().getId().equals(currentUser.getId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        // Only in-progress attempts can save progress
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.INVALID_QUIZ_ATTEMPT_STATUS);
+        }
+
+        // Get quiz with questions
+        Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(attempt.getQuiz().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Save or update attempt answers
+        for (SaveProgressRequest.AnswerProgress answerProgress : request.getAnswers()) {
+            Long questionId = answerProgress.getQuestionId();
+            Long selectedAnswerId = answerProgress.getSelectedAnswerId();
+
+            // Verify question belongs to this quiz
+            Question question = quiz.getQuestions().stream()
+                    .filter(q -> q.getId().equals(questionId))
+                    .findFirst()
+                    .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_IN_QUIZ));
+
+            // Find or create attempt answer
+            QuizAttemptAnswer attemptAnswer = quizAttemptAnswerRepository
+                    .findByAttemptIdAndQuestionId(attemptId, questionId)
+                    .orElse(null);
+
+            if (attemptAnswer == null && selectedAnswerId != null) {
+                // Create new answer
+                Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
+                        .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+
+                attemptAnswer = QuizAttemptAnswer.builder()
+                        .attempt(attempt)
+                        .question(question)
+                        .selectedAnswer(selectedAnswer)
+                        .isCorrect(selectedAnswer.getIsCorrect())
+                        .pointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0)
+                        .build();
+
+                quizAttemptAnswerRepository.save(attemptAnswer);
+            } else if (attemptAnswer != null && selectedAnswerId != null) {
+                // Update existing answer
+                Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
+                        .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+
+                attemptAnswer.setSelectedAnswer(selectedAnswer);
+                attemptAnswer.setIsCorrect(selectedAnswer.getIsCorrect());
+                attemptAnswer.setPointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0);
+
+                quizAttemptAnswerRepository.save(attemptAnswer);
+            } else if (attemptAnswer != null) {
+                // Remove answer (student cleared their selection)
+                quizAttemptAnswerRepository.delete(attemptAnswer);
+            }
+        }
+
+        log.info("Progress saved successfully for quiz attempt: {}", attemptId);
     }
 }

@@ -1,5 +1,6 @@
 package com.project.lms.modules.quiz.api;
 
+import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.application.QuizAttemptService;
@@ -115,6 +116,24 @@ public class QuizAttemptController {
         return ApiResponse.<QuizAttemptDetailResponse>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
+                .build();
+    }
+
+    /**
+     * Save quiz progress (auto-save)
+     * Student only - save draft answers without submitting
+     */
+    @PostMapping("/{attemptId}/save-progress")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Save quiz progress", description = "Auto-save draft answers without submitting")
+    public ApiResponse<Void> saveQuizProgress(
+            @PathVariable Long attemptId,
+            @Valid @RequestBody SaveProgressRequest request
+    ) {
+        quizAttemptService.saveQuizProgress(attemptId, request);
+        return ApiResponse.<Void>builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Progress saved successfully")
                 .build();
     }
 }

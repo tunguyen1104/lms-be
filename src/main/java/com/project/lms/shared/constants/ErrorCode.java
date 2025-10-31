@@ -92,6 +92,8 @@ public enum ErrorCode {
     MISSING_ANSWERS(10015, "Some questions are not answered", HttpStatus.BAD_REQUEST),
     TIME_LIMIT_EXCEEDED(10016, "Time limit exceeded for this quiz", HttpStatus.BAD_REQUEST),
     QUIZ_NOT_AVAILABLE(10017, "Quiz is not available at this time", HttpStatus.BAD_REQUEST),
+    INVALID_QUIZ_ATTEMPT_STATUS(10018, "Invalid quiz attempt status for this operation", HttpStatus.BAD_REQUEST),
+    QUESTION_NOT_IN_QUIZ(10021, "Question does not belong to this quiz", HttpStatus.BAD_REQUEST),
 
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
