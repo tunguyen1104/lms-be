@@ -2,12 +2,14 @@ package com.project.lms.modules.quiz.application;
 
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
+import com.project.lms.modules.quiz.api.dto.QuizResponse;
 import com.project.lms.modules.quiz.api.dto.request.QuizAttemptAnswerRequest;
 import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.domain.*;
 import com.project.lms.modules.quiz.mapper.QuizAttemptMapper;
+import com.project.lms.modules.quiz.mapper.QuizMapper;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
@@ -39,6 +41,7 @@ public class QuizAttemptService {
     AnswerRepository answerRepository;
     EnrollmentRepository enrollmentRepository;
     QuizAttemptMapper quizAttemptMapper;
+    QuizMapper quizMapper;
     AuthenticationFacade authenticationFacade;
 
     /**
@@ -448,5 +451,62 @@ public class QuizAttemptService {
         return attempts.stream()
                 .map(quizAttemptMapper::toDetailResponse)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Get available quizzes for student in a course
+     * Returns only quizzes that student can attempt (not started yet or have remaining attempts, within time window)
+     */
+    @Transactional(readOnly = true)
+    public List<QuizResponse> getAvailableQuizzes(Long courseId) {
+        log.info("Getting available quizzes for course: {}", courseId);
+
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+
+        // Verify enrollment
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
+                        courseId, currentUser.getId(), Enrollment.Status.APPROVED)
+                .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_ENROLLED));
+
+        // Get all active quizzes in course
+        List<Quiz> allQuizzes = quizRepository.findAllByCourseIdWithQuestions(courseId).stream()
+                .filter(Quiz::getIsActive)
+                .toList();
+
+        // Get all completed attempts for this student (to check remaining attempts)
+        List<QuizAttempt> allAttempts = quizAttemptRepository.findByEnrollmentId(enrollment.getId());
+        Map<Long, Long> completedAttemptsCountByQuizId = allAttempts.stream()
+                .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                .collect(Collectors.groupingBy(
+                        attempt -> attempt.getQuiz().getId(),
+                        Collectors.counting()
+                ));
+
+        // Filter only available quizzes
+        return allQuizzes.stream()
+                .filter(quiz -> isQuizAvailable(quiz, completedAttemptsCountByQuizId.getOrDefault(quiz.getId(), 0L), LocalDateTime.now()))
+                .map(quizMapper::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Check if a quiz is available for student to attempt
+     */
+    private boolean isQuizAvailable(Quiz quiz, Long completedAttempts, LocalDateTime now) {
+        // Check time window
+        if (quiz.getStartTime() != null && now.isBefore(quiz.getStartTime())) {
+            return false; // Not started yet
+        }
+        
+        if (quiz.getEndTime() != null && now.isAfter(quiz.getEndTime())) {
+            return false; // Already expired
+        }
+
+        // Check remaining attempts
+        if (quiz.getMaxAttempts() != null && quiz.getMaxAttempts() != -1) {
+            return completedAttempts < quiz.getMaxAttempts(); // Has remaining attempts
+        }
+
+        return true; // Available (unlimited attempts or within limits)
     }
 }

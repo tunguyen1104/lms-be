@@ -1,5 +1,6 @@
 package com.project.lms.modules.quiz.api;
 
+import com.project.lms.modules.quiz.api.dto.QuizResponse;
 import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
@@ -147,6 +148,21 @@ public class QuizAttemptController {
     public ApiResponse<List<QuizAttemptDetailResponse>> getAllAttemptsForQuiz(@PathVariable Long quizId) {
         List<QuizAttemptDetailResponse> response = quizAttemptService.getAllAttemptsForQuiz(quizId);
         return ApiResponse.<List<QuizAttemptDetailResponse>>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .build();
+    }
+
+    /**
+     * Get available quizzes for student in a course
+     * Student only - returns only quizzes that can be attempted (within time, have remaining attempts)
+     */
+    @GetMapping("/course/{courseId}/available")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Get available quizzes", description = "Get quizzes in a course that student can attempt (not started yet or have remaining attempts)")
+    public ApiResponse<List<QuizResponse>> getAvailableQuizzes(@PathVariable Long courseId) {
+        List<QuizResponse> response = quizAttemptService.getAvailableQuizzes(courseId);
+        return ApiResponse.<List<QuizResponse>>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
                 .build();

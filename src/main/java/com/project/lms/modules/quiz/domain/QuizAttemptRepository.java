@@ -19,6 +19,7 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             LEFT JOIN FETCH qa.quiz q
             LEFT JOIN FETCH qa.enrollment e
             LEFT JOIN FETCH e.course
+            LEFT JOIN FETCH e.student
             WHERE qa.id = :attemptId
             """)
     Optional<QuizAttempt> findByIdWithDetails(@Param("attemptId") Long attemptId);
@@ -160,4 +161,11 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             ORDER BY qa.submittedAt DESC
             """)
     List<QuizAttempt> findAllByQuizIdWithDetails(@Param("quizId") Long quizId);
+
+    @Query("""
+            SELECT qa FROM QuizAttempt qa
+            LEFT JOIN FETCH qa.quiz q
+            WHERE qa.enrollment.id = :enrollmentId
+            """)
+    List<QuizAttempt> findByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
 }
