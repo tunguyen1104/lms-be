@@ -1,6 +1,7 @@
 package com.project.lms.modules.quiz.api;
 
 import com.project.lms.modules.quiz.api.dto.QuizResponse;
+import com.project.lms.modules.quiz.api.dto.request.ReviewQuizAttemptRequest;
 import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
@@ -165,6 +166,24 @@ public class QuizAttemptController {
         return ApiResponse.<List<QuizResponse>>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
+                .build();
+    }
+
+    /**
+     * Review and grade quiz attempt
+     * Teacher/Admin only - can provide feedback and adjust score
+     */
+    @PatchMapping("/{attemptId}/review")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(
+            summary = "Review and grade quiz attempt",
+            description = "Teacher/Admin can review quiz attempt, provide feedback and optionally adjust the score. Teacher can only review their own course's quizzes."
+    )
+    public ApiResponse<Void> reviewQuizAttempt(@PathVariable Long attemptId, @Valid @RequestBody ReviewQuizAttemptRequest request) {
+        quizAttemptService.reviewQuizAttempt(attemptId, request);
+        return ApiResponse.<Void>builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Quiz attempt reviewed successfully")
                 .build();
     }
 }
