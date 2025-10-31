@@ -136,4 +136,19 @@ public class QuizAttemptController {
                 .message("Progress saved successfully")
                 .build();
     }
+
+    /**
+     * Get all attempts for a quiz (Teacher/Admin)
+     * Shows detailed information for all student attempts
+     */
+    @GetMapping("/quiz/{quizId}/all-attempts")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(summary = "Get all quiz attempts", description = "Get all attempts for a quiz with full details (Teacher/Admin only)")
+    public ApiResponse<List<QuizAttemptDetailResponse>> getAllAttemptsForQuiz(@PathVariable Long quizId) {
+        List<QuizAttemptDetailResponse> response = quizAttemptService.getAllAttemptsForQuiz(quizId);
+        return ApiResponse.<List<QuizAttemptDetailResponse>>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .build();
+    }
 }

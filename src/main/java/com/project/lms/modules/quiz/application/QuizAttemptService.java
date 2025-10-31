@@ -433,4 +433,20 @@ public class QuizAttemptService {
 
         log.info("Progress saved successfully for quiz attempt: {}", attemptId);
     }
+
+    /**
+     * Get all attempts for a quiz (Teacher/Admin)
+     * Shows detailed attempt information for all students
+     */
+    @Transactional(readOnly = true)
+    public List<QuizAttemptDetailResponse> getAllAttemptsForQuiz(Long quizId) {
+        log.info("Getting all attempts for quiz: {}", quizId);
+
+        // Get all attempts with full details
+        List<QuizAttempt> attempts = quizAttemptRepository.findAllByQuizIdWithDetails(quizId);
+
+        return attempts.stream()
+                .map(quizAttemptMapper::toDetailResponse)
+                .collect(Collectors.toList());
+    }
 }
