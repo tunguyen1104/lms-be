@@ -155,11 +155,11 @@ public class QuizAttemptController {
 
     /**
      * Get available quizzes for student in a course
-     * Student only - returns only quizzes that can be attempted (within time, have remaining attempts)
+     * Student only - returns only quizzes that have NOT been completed yet
      */
     @GetMapping("/course/{courseId}/available")
     @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Get available quizzes", description = "Get quizzes in a course that student can attempt (not started yet or have remaining attempts)")
+    @Operation(summary = "Get available quizzes", description = "Get quizzes in a course that student has not completed yet (no COMPLETED attempts)")
     public ApiResponse<List<QuizResponse>> getAvailableQuizzes(@PathVariable Long courseId) {
         List<QuizResponse> response = quizAttemptService.getAvailableQuizzes(courseId);
         return ApiResponse.<List<QuizResponse>>builder()

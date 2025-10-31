@@ -1,5 +1,6 @@
 package com.project.lms.modules.quiz.application;
 
+import com.project.lms.modules.course.domain.Course;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.quiz.api.dto.QuizResponse;
@@ -28,6 +29,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.user.domain.UserRole;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -42,6 +45,7 @@ public class QuizAttemptService {
     EnrollmentRepository enrollmentRepository;
     QuizAttemptMapper quizAttemptMapper;
     QuizMapper quizMapper;
+    CourseRepository courseRepository;
     AuthenticationFacade authenticationFacade;
 
     /**
@@ -409,6 +413,10 @@ public class QuizAttemptService {
                 Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
                         .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
 
+                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
+                    throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
+                }
+
                 attemptAnswer = QuizAttemptAnswer.builder()
                         .attempt(attempt)
                         .question(question)
@@ -422,6 +430,10 @@ public class QuizAttemptService {
                 // Update existing answer
                 Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
                         .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+
+                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
+                    throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
+                }
 
                 attemptAnswer.setSelectedAnswer(selectedAnswer);
                 attemptAnswer.setIsCorrect(selectedAnswer.getIsCorrect());
@@ -444,6 +456,28 @@ public class QuizAttemptService {
     @Transactional(readOnly = true)
     public List<QuizAttemptDetailResponse> getAllAttemptsForQuiz(Long quizId) {
         log.info("Getting all attempts for quiz: {}", quizId);
+        // Verify quiz exists and check teacher/admin permission for the course
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole() != null ? currentUser.getRole().getName().toUpperCase() : null;
+
+        if (!UserRole.ADMIN.name().equals(roleName)) {
+            if (UserRole.TEACHER.name().equals(roleName)) {
+                // load course and verify teacher owns it
+                Course course = courseRepository.findById(quiz.getCourseId())
+                        .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+                boolean isOwner = course.getTeacherId().equals(currentUser.getId());
+
+                if (!isOwner) {
+                    throw new AppException(ErrorCode.FORBIDDEN);
+                }
+            } else {
+                throw new AppException(ErrorCode.FORBIDDEN);
+            }
+        }
 
         // Get all attempts with full details
         List<QuizAttempt> attempts = quizAttemptRepository.findAllByQuizIdWithDetails(quizId);
@@ -455,7 +489,7 @@ public class QuizAttemptService {
 
     /**
      * Get available quizzes for student in a course
-     * Returns only quizzes that student can attempt (not started yet or have remaining attempts, within time window)
+     * Returns only quizzes that student has NOT completed yet (no COMPLETED attempts)
      */
     @Transactional(readOnly = true)
     public List<QuizResponse> getAvailableQuizzes(Long courseId) {
@@ -473,40 +507,19 @@ public class QuizAttemptService {
                 .filter(Quiz::getIsActive)
                 .toList();
 
-        // Get all completed attempts for this student (to check remaining attempts)
+        // Get all attempts for this student
         List<QuizAttempt> allAttempts = quizAttemptRepository.findByEnrollmentId(enrollment.getId());
-        Map<Long, Long> completedAttemptsCountByQuizId = allAttempts.stream()
+        
+        // Get set of quiz IDs that have COMPLETED attempts
+        java.util.Set<Long> completedQuizIds = allAttempts.stream()
                 .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
-                .collect(Collectors.groupingBy(
-                        attempt -> attempt.getQuiz().getId(),
-                        Collectors.counting()
-                ));
+                .map(a -> a.getQuiz().getId())
+                .collect(Collectors.toSet());
 
-        // Filter only available quizzes
+        // Filter: return only quizzes WITHOUT any COMPLETED attempts
         return allQuizzes.stream()
-                .filter(quiz -> isQuizAvailable(quiz, completedAttemptsCountByQuizId.getOrDefault(quiz.getId(), 0L), LocalDateTime.now()))
+                .filter(quiz -> !completedQuizIds.contains(quiz.getId()))
                 .map(quizMapper::toResponse)
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * Check if a quiz is available for student to attempt
-     */
-    private boolean isQuizAvailable(Quiz quiz, Long completedAttempts, LocalDateTime now) {
-        // Check time window
-        if (quiz.getStartTime() != null && now.isBefore(quiz.getStartTime())) {
-            return false; // Not started yet
-        }
-        
-        if (quiz.getEndTime() != null && now.isAfter(quiz.getEndTime())) {
-            return false; // Already expired
-        }
-
-        // Check remaining attempts
-        if (quiz.getMaxAttempts() != null && quiz.getMaxAttempts() != -1) {
-            return completedAttempts < quiz.getMaxAttempts(); // Has remaining attempts
-        }
-
-        return true; // Available (unlimited attempts or within limits)
     }
 }
