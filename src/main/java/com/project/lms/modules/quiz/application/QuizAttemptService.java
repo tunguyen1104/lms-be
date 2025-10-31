@@ -1,12 +1,16 @@
 package com.project.lms.modules.quiz.application;
 
+import com.project.lms.modules.course.domain.Course;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
+import com.project.lms.modules.quiz.api.dto.QuizResponse;
 import com.project.lms.modules.quiz.api.dto.request.QuizAttemptAnswerRequest;
+import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.domain.*;
 import com.project.lms.modules.quiz.mapper.QuizAttemptMapper;
+import com.project.lms.modules.quiz.mapper.QuizMapper;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
@@ -25,6 +29,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.user.domain.UserRole;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -38,6 +44,8 @@ public class QuizAttemptService {
     AnswerRepository answerRepository;
     EnrollmentRepository enrollmentRepository;
     QuizAttemptMapper quizAttemptMapper;
+    QuizMapper quizMapper;
+    CourseRepository courseRepository;
     AuthenticationFacade authenticationFacade;
 
     /**
@@ -360,5 +368,158 @@ public class QuizAttemptService {
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
 
         return quizAttemptMapper.toDetailResponse(attempt);
+    }
+
+    @Transactional
+    public void saveQuizProgress(Long attemptId, SaveProgressRequest request) {
+        log.info("Saving progress for quiz attempt: {} with {} answers", attemptId, request.getAnswers().size());
+
+        QuizAttempt attempt = quizAttemptRepository.findByIdWithDetails(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
+
+        // Verify current user is the owner
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        if (!attempt.getEnrollment().getStudent().getId().equals(currentUser.getId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        // Only in-progress attempts can save progress
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.INVALID_QUIZ_ATTEMPT_STATUS);
+        }
+
+        // Get quiz with questions
+        Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(attempt.getQuiz().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        // Save or update attempt answers
+        for (SaveProgressRequest.AnswerProgress answerProgress : request.getAnswers()) {
+            Long questionId = answerProgress.getQuestionId();
+            Long selectedAnswerId = answerProgress.getSelectedAnswerId();
+
+            // Verify question belongs to this quiz
+            Question question = quiz.getQuestions().stream()
+                    .filter(q -> q.getId().equals(questionId))
+                    .findFirst()
+                    .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_IN_QUIZ));
+
+            // Find or create attempt answer
+            QuizAttemptAnswer attemptAnswer = quizAttemptAnswerRepository
+                    .findByAttemptIdAndQuestionId(attemptId, questionId)
+                    .orElse(null);
+
+            if (attemptAnswer == null && selectedAnswerId != null) {
+                // Create new answer
+                Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
+                        .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+
+                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
+                    throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
+                }
+
+                attemptAnswer = QuizAttemptAnswer.builder()
+                        .attempt(attempt)
+                        .question(question)
+                        .selectedAnswer(selectedAnswer)
+                        .isCorrect(selectedAnswer.getIsCorrect())
+                        .pointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0)
+                        .build();
+
+                quizAttemptAnswerRepository.save(attemptAnswer);
+            } else if (attemptAnswer != null && selectedAnswerId != null) {
+                // Update existing answer
+                Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
+                        .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+
+                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
+                    throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
+                }
+
+                attemptAnswer.setSelectedAnswer(selectedAnswer);
+                attemptAnswer.setIsCorrect(selectedAnswer.getIsCorrect());
+                attemptAnswer.setPointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0);
+
+                quizAttemptAnswerRepository.save(attemptAnswer);
+            } else if (attemptAnswer != null) {
+                // Remove answer (student cleared their selection)
+                quizAttemptAnswerRepository.delete(attemptAnswer);
+            }
+        }
+
+        log.info("Progress saved successfully for quiz attempt: {}", attemptId);
+    }
+
+    /**
+     * Get all attempts for a quiz (Teacher/Admin)
+     * Shows detailed attempt information for all students
+     */
+    @Transactional(readOnly = true)
+    public List<QuizAttemptDetailResponse> getAllAttemptsForQuiz(Long quizId) {
+        log.info("Getting all attempts for quiz: {}", quizId);
+        // Verify quiz exists and check teacher/admin permission for the course
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole() != null ? currentUser.getRole().getName().toUpperCase() : null;
+
+        if (!UserRole.ADMIN.name().equals(roleName)) {
+            if (UserRole.TEACHER.name().equals(roleName)) {
+                // load course and verify teacher owns it
+                Course course = courseRepository.findById(quiz.getCourseId())
+                        .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+                boolean isOwner = course.getTeacherId().equals(currentUser.getId());
+
+                if (!isOwner) {
+                    throw new AppException(ErrorCode.FORBIDDEN);
+                }
+            } else {
+                throw new AppException(ErrorCode.FORBIDDEN);
+            }
+        }
+
+        // Get all attempts with full details
+        List<QuizAttempt> attempts = quizAttemptRepository.findAllByQuizIdWithDetails(quizId);
+
+        return attempts.stream()
+                .map(quizAttemptMapper::toDetailResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Get available quizzes for student in a course
+     * Returns only quizzes that student has NOT completed yet (no COMPLETED attempts)
+     */
+    @Transactional(readOnly = true)
+    public List<QuizResponse> getAvailableQuizzes(Long courseId) {
+        log.info("Getting available quizzes for course: {}", courseId);
+
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+
+        // Verify enrollment
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
+                        courseId, currentUser.getId(), Enrollment.Status.APPROVED)
+                .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_ENROLLED));
+
+        // Get all active quizzes in course
+        List<Quiz> allQuizzes = quizRepository.findAllByCourseIdWithQuestions(courseId).stream()
+                .filter(Quiz::getIsActive)
+                .toList();
+
+        // Get all attempts for this student
+        List<QuizAttempt> allAttempts = quizAttemptRepository.findByEnrollmentId(enrollment.getId());
+        
+        // Get set of quiz IDs that have COMPLETED attempts
+        java.util.Set<Long> completedQuizIds = allAttempts.stream()
+                .filter(a -> a.getStatus() == AttemptStatus.COMPLETED)
+                .map(a -> a.getQuiz().getId())
+                .collect(Collectors.toSet());
+
+        // Filter: return only quizzes WITHOUT any COMPLETED attempts
+        return allQuizzes.stream()
+                .filter(quiz -> !completedQuizIds.contains(quiz.getId()))
+                .map(quizMapper::toResponse)
+                .collect(Collectors.toList());
     }
 }

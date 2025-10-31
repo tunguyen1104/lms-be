@@ -1,5 +1,7 @@
 package com.project.lms.modules.quiz.api;
 
+import com.project.lms.modules.quiz.api.dto.QuizResponse;
+import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.application.QuizAttemptService;
@@ -113,6 +115,54 @@ public class QuizAttemptController {
     ) {
         QuizAttemptDetailResponse response = quizAttemptService.getAttemptDetail(attemptId);
         return ApiResponse.<QuizAttemptDetailResponse>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .build();
+    }
+
+    /**
+     * Save quiz progress (auto-save)
+     * Student only - save draft answers without submitting
+     */
+    @PostMapping("/{attemptId}/save-progress")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Save quiz progress", description = "Auto-save draft answers without submitting")
+    public ApiResponse<Void> saveQuizProgress(
+            @PathVariable Long attemptId,
+            @Valid @RequestBody SaveProgressRequest request
+    ) {
+        quizAttemptService.saveQuizProgress(attemptId, request);
+        return ApiResponse.<Void>builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .message("Progress saved successfully")
+                .build();
+    }
+
+    /**
+     * Get all attempts for a quiz (Teacher/Admin)
+     * Shows detailed information for all student attempts
+     */
+    @GetMapping("/quiz/{quizId}/all-attempts")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(summary = "Get all quiz attempts", description = "Get all attempts for a quiz with full details (Teacher/Admin only)")
+    public ApiResponse<List<QuizAttemptDetailResponse>> getAllAttemptsForQuiz(@PathVariable Long quizId) {
+        List<QuizAttemptDetailResponse> response = quizAttemptService.getAllAttemptsForQuiz(quizId);
+        return ApiResponse.<List<QuizAttemptDetailResponse>>builder()
+                .data(response)
+                .status(ApiResponse.Status.SUCCESS)
+                .build();
+    }
+
+    /**
+     * Get available quizzes for student in a course
+     * Student only - returns only quizzes that have NOT been completed yet
+     */
+    @GetMapping("/course/{courseId}/available")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Get available quizzes", description = "Get quizzes in a course that student has not completed yet (no COMPLETED attempts)")
+    public ApiResponse<List<QuizResponse>> getAvailableQuizzes(@PathVariable Long courseId) {
+        List<QuizResponse> response = quizAttemptService.getAvailableQuizzes(courseId);
+        return ApiResponse.<List<QuizResponse>>builder()
                 .data(response)
                 .status(ApiResponse.Status.SUCCESS)
                 .build();
