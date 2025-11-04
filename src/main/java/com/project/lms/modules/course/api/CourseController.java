@@ -66,7 +66,7 @@ public class CourseController {
     @Operation(summary = "Create new course", description = "Create a new course (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> createCourse(@Valid @RequestBody CourseCreationRequest request,
+    public ResponseEntity<?> createCourse(@Valid @RequestPart("request") CourseCreationRequest request,
                                           @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail) {
         log.info("Request to create course: {}", request.getTitle());
 

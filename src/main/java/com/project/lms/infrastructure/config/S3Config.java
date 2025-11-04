@@ -9,6 +9,7 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Configuration
 @Log4j2
@@ -29,6 +30,21 @@ public class S3Config {
         } catch (Exception e) {
             log.error("Error creating S3 client: {}", e.getMessage());
             throw new RuntimeException("Failed to create S3 client", e);
+        }
+    }
+
+    @Bean
+    public S3Presigner s3Presigner() {
+        try {
+            AwsBasicCredentials awsCredentials = AwsBasicCredentials.create(awsProperties.getS3().getAccessKey(), awsProperties.getS3().getSecretKey());
+
+            return S3Presigner.builder()
+                    .region(Region.of(awsProperties.getS3().getRegion()))
+                    .credentialsProvider(StaticCredentialsProvider.create(awsCredentials))
+                    .build();
+        } catch (Exception e) {
+            log.error("Error creating S3 presigner: {}", e.getMessage());
+            throw new RuntimeException("Failed to create S3 presigner", e);
         }
     }
 }

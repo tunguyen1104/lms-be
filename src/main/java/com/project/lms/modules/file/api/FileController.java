@@ -2,6 +2,7 @@ package com.project.lms.modules.file.api;
 
 import com.project.lms.modules.file.application.FileService;
 import com.project.lms.shared.api.ApiResponse;
+import com.project.lms.shared.service.S3Service;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
@@ -22,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileController {
 
     FileService fileService;
+    S3Service s3Service;
 
     @Operation(summary = "Upload avatar for user", description = "Upload avatar image file to AWS S3 for a specific user")
     @PostMapping("/avatar")
@@ -69,6 +71,19 @@ public class FileController {
         return ResponseEntity.ok()
                 .headers(headers)
                 .body(fileResponse.getContent());
+    }
+
+    @PostMapping("/presigned-url")
+    public ResponseEntity<?> createPresignedUrl(@RequestParam String fileName,
+                                                      @RequestParam String contentType) {
+        var presignedUrlData = s3Service.generatePresignedUrl(fileName, contentType, 5);
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(presignedUrlData)
+                        .message("Presigned URL generated successfully")
+                        .build()
+        );
     }
 
 }
