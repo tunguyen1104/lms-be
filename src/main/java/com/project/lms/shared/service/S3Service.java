@@ -18,8 +18,13 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -29,6 +34,7 @@ import java.util.UUID;
 public class S3Service {
 
     S3Client s3Client;
+    S3Presigner s3Presigner;
     AwsProperties awsProperties;
     ApplicationProperties applicationProperties;
 
@@ -74,7 +80,6 @@ public class S3Service {
             log.info("Successfully uploaded {} for user {} to S3: {}", fileType.name(), userId, fileUrl);
 
             return FileManagement.builder()
-                    .id(UUID.randomUUID().toString())
                     .name(fileName)
                     .url(fileUrl)
                     .size(file.getSize())
@@ -87,6 +92,26 @@ public class S3Service {
             log.error("Error uploading {} for user {}: {}", fileType.name(), userId, e.getMessage());
             throw new AppException(ErrorCode.FILE_UPLOAD_FAILED);
         }
+    }
+
+    public Map<String, String> generatePresignedUrl(String fileName,String contentType, long expirationInMinutes) {
+        String key = String.format("%s-%s",UUID.randomUUID(),fileName);
+
+        PutObjectRequest objectRequest = PutObjectRequest.builder()
+                .bucket(awsProperties.getS3().getBucketName())
+                .key(key)
+                .contentType(contentType)
+                .build();
+
+        PresignedPutObjectRequest presignedRequest = s3Presigner
+                .presignPutObject(builder -> builder
+                        .signatureDuration(Duration.ofMinutes(expirationInMinutes))
+                        .putObjectRequest(objectRequest));
+
+        Map<String,String> result = new HashMap<>();
+        result.put("uploadUrl",presignedRequest.url().toString());
+        result.put("fileUrl",String.format("https://%s.s3.%s.amazonaws.com/%s", awsProperties.getS3().getBucketName(), awsProperties.getS3().getRegion(), key));
+        return result;
     }
 
     public void deleteFile(String fileUrl) {
