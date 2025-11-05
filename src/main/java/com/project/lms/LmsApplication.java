@@ -7,6 +7,7 @@ import com.project.lms.modules.course.CourseModuleConfiguration;
 import com.project.lms.modules.enrollment.EnrollmentModuleConfiguration;
 import com.project.lms.modules.file.FileModuleConfiguration;
 import com.project.lms.modules.progress.ProgressModuleConfiguration;
+import com.project.lms.modules.quiz.QuizModuleConfiguration;
 import com.project.lms.modules.user.UserModuleConfiguration;
 import com.project.lms.shared.config.SharedConfiguration;
 import org.springframework.boot.SpringApplication;
@@ -23,7 +24,8 @@ import org.springframework.context.annotation.Import;
 	CourseModuleConfiguration.class,
 	EnrollmentModuleConfiguration.class,
 	ProgressModuleConfiguration.class,
-	FileModuleConfiguration.class
+	FileModuleConfiguration.class,
+	QuizModuleConfiguration.class
 })
 public class LmsApplication {
 

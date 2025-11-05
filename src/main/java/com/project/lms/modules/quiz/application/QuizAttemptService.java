@@ -5,6 +5,7 @@ import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.quiz.api.dto.QuizResponse;
 import com.project.lms.modules.quiz.api.dto.request.QuizAttemptAnswerRequest;
+import com.project.lms.modules.quiz.api.dto.request.ReviewQuizAttemptRequest;
 import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;
 import com.project.lms.modules.quiz.api.dto.response.*;
@@ -521,5 +522,65 @@ public class QuizAttemptService {
                 .filter(quiz -> !completedQuizIds.contains(quiz.getId()))
                 .map(quizMapper::toResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void reviewQuizAttempt(Long attemptId, ReviewQuizAttemptRequest reviewQuizAttemptRequest) {
+        log.info("Reviewing quiz attempt: {}", attemptId);
+
+        // Get attempt with details
+        QuizAttempt attempt = quizAttemptRepository.findByIdWithDetails(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_ATTEMPT_NOT_FOUND));
+
+        // Check if attempt is completed
+        if (attempt.getStatus() != AttemptStatus.COMPLETED) {
+            throw new AppException(ErrorCode.QUIZ_ATTEMPT_IN_PROGRESS);
+        }
+
+        // Get current user (teacher/admin)
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+
+        // Check permission - Teacher can only review their own course's quizzes
+        Quiz quiz = quizRepository.findByIdWithQuestions(attempt.getQuiz().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+
+        if (!currentUser.getRole().getName().equals(UserRole.ADMIN.name())) {
+            // Verify teacher owns this course
+            Course course = courseRepository.findById(quiz.getCourseId())
+                    .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+            if (!course.getTeacherId().equals(currentUser.getId())) {
+                throw new AppException(ErrorCode.FORBIDDEN);
+            }
+        }
+
+        // Update review information
+        attempt.setTeacherFeedback(reviewQuizAttemptRequest.getTeacherFeedback());
+        attempt.setIsReviewed(reviewQuizAttemptRequest.getIsReviewed());
+        attempt.setReviewedBy(currentUser.getId());
+
+        // If adjusted score is provided, update score and recalculate percentage
+        if (reviewQuizAttemptRequest.getAdjustedScore() != null) {
+            double maxScore = quiz.getQuestions().stream()
+                    .mapToDouble(Question::getPoints)
+                    .sum();
+
+            // Validate adjusted score
+            if (reviewQuizAttemptRequest.getAdjustedScore() < 0 || reviewQuizAttemptRequest.getAdjustedScore() > maxScore) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+
+            attempt.setScore(reviewQuizAttemptRequest.getAdjustedScore());
+
+            // Recalculate percentage and passed status
+            double percentage = maxScore > 0 ? (reviewQuizAttemptRequest.getAdjustedScore() / maxScore) * 100 : 0.0;
+            attempt.setPercentage(percentage);
+
+            boolean isPassed = quiz.getPassingPercentage() != null && percentage >= quiz.getPassingPercentage();
+            attempt.setIsPassed(isPassed);
+        }
+
+        quizAttemptRepository.save(attempt);
+        log.info("Quiz attempt {} reviewed successfully by {}", attemptId, currentUser.getId());
     }
 }

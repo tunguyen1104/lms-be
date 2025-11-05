@@ -39,6 +39,8 @@ public class QuizService {
     LessonRepository lessonRepository;
     CourseRepository courseRepository;
     EnrollmentRepository enrollmentRepository;
+    QuizAttemptAnswerRepository quizAttemptAnswerRepository;
+    QuizAttemptRepository quizAttemptRepository;
 
     private void checkQuizPermission(Quiz quiz) {
         Course course = courseRepository.findById(quiz.getCourseId())
@@ -190,6 +192,8 @@ public class QuizService {
         // Check permission
         checkQuizPermission(quiz);
 
+        quizAttemptRepository.deleteByQuizId(quizId);
+
         quizRepository.delete(quiz);
         log.info("Quiz deleted successfully: {}", quizId);
     }
@@ -205,9 +209,9 @@ public class QuizService {
         checkQuizPermission(quiz);
 
         quiz.setIsActive(!quiz.getIsActive());
-        Quiz updatedQuiz = quizRepository.save(quiz);
+        quizRepository.save(quiz);
 
-        log.info("Quiz status toggled to: {}", updatedQuiz.getIsActive());
+        log.info("Quiz status toggled to: {}", quiz.getIsActive());
     }
 
     @Transactional
@@ -293,11 +297,27 @@ public class QuizService {
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
         checkQuizPermission(quiz);
 
-        Question question = questionRepository.findById(questionId)
+        Question questionToDelete = questionRepository.findById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
 
-        questionRepository.delete(question);
+        int deletedOrderIndex = questionToDelete.getOrderIndex();
+
+        // Delete attempt answers first (cascading delete)
+        quizAttemptAnswerRepository.deleteByQuestionId(questionId);
+
+        // Delete the question
+        questionRepository.delete(questionToDelete);
         log.info("Question deleted successfully: {}", questionId);
+
+        // Reorder only questions with orderIndex greater than deleted question
+        List<Question> questionsToReorder = questionRepository.findByQuizIdAndOrderIndexGreaterThan(quizId, deletedOrderIndex);
+        if (!questionsToReorder.isEmpty()) {
+            for (Question question : questionsToReorder) {
+                question.setOrderIndex(question.getOrderIndex() - 1);
+            }
+            questionRepository.saveAll(questionsToReorder);
+            log.info("Reordered {} questions after deletion in quiz: {}", questionsToReorder.size(), quizId);
+        }
     }
 
     /**
