@@ -94,6 +94,7 @@ public enum ErrorCode {
     QUIZ_NOT_AVAILABLE(10017, "Quiz is not available at this time", HttpStatus.BAD_REQUEST),
     INVALID_QUIZ_ATTEMPT_STATUS(10018, "Invalid quiz attempt status for this operation", HttpStatus.BAD_REQUEST),
     QUESTION_NOT_IN_QUIZ(10019, "Question does not belong to this quiz", HttpStatus.BAD_REQUEST),
+    FILE_IMPORT_NOT_VALID(10020, "Only Excel files (.xlsx, .xls) are allowed", HttpStatus.BAD_REQUEST),
 
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),

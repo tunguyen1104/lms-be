@@ -5,6 +5,8 @@ import com.project.lms.modules.quiz.api.dto.QuestionUpdateRequest;
 import com.project.lms.modules.quiz.api.dto.QuizCreationRequest;
 import com.project.lms.modules.quiz.api.dto.QuizUpdateRequest;
 import com.project.lms.modules.quiz.api.dto.UpdateQuestionOrderRequest;
+import com.project.lms.modules.quiz.api.dto.request.ImportQuizRequest;
+import com.project.lms.modules.quiz.application.QuizExcelService;
 import com.project.lms.modules.quiz.application.QuizService;
 import com.project.lms.modules.quiz.domain.QuizType;
 import com.project.lms.shared.api.ApiResponse;
@@ -16,6 +18,8 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Quiz Management", description = "APIs for managing quizzes, questions and answers")
 public class QuizController {
     QuizService quizService;
+    QuizExcelService quizExcelService;
 
     @Operation(summary = "Create new quiz", description = "Create a new quiz with questions and answers (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
@@ -209,4 +214,39 @@ public class QuizController {
                         .build()
         );
     }
+
+    @Operation(summary = "Import quiz from Excel", description = "Import quiz with questions and answers from Excel file - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PostMapping("/import")
+    public ResponseEntity<?> importQuizFromExcel(@Valid @RequestBody ImportQuizRequest request) {
+        log.info("Request to import quiz from Excel file: {}", request.getFile().getOriginalFilename());
+
+        var importResponse = quizExcelService.importQuizFromExcel(request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(importResponse)
+                        .message("Quiz imported successfully")
+                        .build()
+        );
+    }
+
+    @Operation(summary = "Export quiz results to Excel", description = "Export all quiz results for a course to Excel file - Admin/Teacher only")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @GetMapping("/course/{courseId}/export")
+    public ResponseEntity<byte[]> exportQuizResultsToExcel(@PathVariable @NotNull Long courseId) {
+        log.info("Request to export quiz results for course: {}", courseId);
+
+        byte[] excelData = quizExcelService.exportQuizResultsToExcel(courseId);
+
+        String filename = "quiz_results_course_" + courseId + "_" + 
+                java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".xlsx";
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(excelData);
+    }
 }
+

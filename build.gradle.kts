@@ -48,6 +48,10 @@ dependencies {
     // AWS S3 dependencies
     implementation("software.amazon.awssdk:s3:2.21.45")
 
+    // Apache POI for Excel import/export
+    implementation("org.apache.poi:poi:5.2.5")
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
+
 	compileOnly("org.projectlombok:lombok")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	annotationProcessor("org.projectlombok:lombok")
