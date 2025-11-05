@@ -297,13 +297,27 @@ public class QuizService {
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
         checkQuizPermission(quiz);
 
-        Question question = questionRepository.findById(questionId)
+        Question questionToDelete = questionRepository.findById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
 
+        int deletedOrderIndex = questionToDelete.getOrderIndex();
+
+        // Delete attempt answers first (cascading delete)
         quizAttemptAnswerRepository.deleteByQuestionId(questionId);
 
-        questionRepository.delete(question);
+        // Delete the question
+        questionRepository.delete(questionToDelete);
         log.info("Question deleted successfully: {}", questionId);
+
+        // Reorder only questions with orderIndex greater than deleted question
+        List<Question> questionsToReorder = questionRepository.findByQuizIdAndOrderIndexGreaterThan(quizId, deletedOrderIndex);
+        if (!questionsToReorder.isEmpty()) {
+            for (Question question : questionsToReorder) {
+                question.setOrderIndex(question.getOrderIndex() - 1);
+            }
+            questionRepository.saveAll(questionsToReorder);
+            log.info("Reordered {} questions after deletion in quiz: {}", questionsToReorder.size(), quizId);
+        }
     }
 
     /**
