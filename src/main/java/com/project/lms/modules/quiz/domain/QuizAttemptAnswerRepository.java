@@ -17,4 +17,6 @@ public interface QuizAttemptAnswerRepository extends JpaRepository<QuizAttemptAn
             @Param("attemptId") Long attemptId,
             @Param("questionId") Long questionId
     );
+
+    void deleteByQuestionId(Long questionId);
 }

@@ -39,6 +39,8 @@ public class QuizService {
     LessonRepository lessonRepository;
     CourseRepository courseRepository;
     EnrollmentRepository enrollmentRepository;
+    QuizAttemptAnswerRepository quizAttemptAnswerRepository;
+    QuizAttemptRepository quizAttemptRepository;
 
     private void checkQuizPermission(Quiz quiz) {
         Course course = courseRepository.findById(quiz.getCourseId())
@@ -190,6 +192,8 @@ public class QuizService {
         // Check permission
         checkQuizPermission(quiz);
 
+        quizAttemptRepository.deleteByQuizId(quizId);
+
         quizRepository.delete(quiz);
         log.info("Quiz deleted successfully: {}", quizId);
     }
@@ -205,9 +209,9 @@ public class QuizService {
         checkQuizPermission(quiz);
 
         quiz.setIsActive(!quiz.getIsActive());
-        Quiz updatedQuiz = quizRepository.save(quiz);
+        quizRepository.save(quiz);
 
-        log.info("Quiz status toggled to: {}", updatedQuiz.getIsActive());
+        log.info("Quiz status toggled to: {}", !quiz.getIsActive());
     }
 
     @Transactional
@@ -295,6 +299,8 @@ public class QuizService {
 
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+        quizAttemptAnswerRepository.deleteByQuestionId(questionId);
 
         questionRepository.delete(question);
         log.info("Question deleted successfully: {}", questionId);

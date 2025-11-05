@@ -168,4 +168,6 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             WHERE qa.enrollment.id = :enrollmentId
             """)
     List<QuizAttempt> findByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
+
+    void deleteByQuizId(Long quizId);
 }
