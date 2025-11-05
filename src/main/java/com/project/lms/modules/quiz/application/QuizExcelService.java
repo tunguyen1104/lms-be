@@ -52,7 +52,7 @@ public class QuizExcelService {
 
         validateFileType(importQuizRequest.getFile());
 
-        try (Workbook workbook = new XSSFWorkbook(importQuizRequest.getFile().getInputStream())) {
+        try (Workbook workbook = WorkbookFactory.create(importQuizRequest.getFile().getInputStream())) {
             
             // Verify course exists and user has permission
             Course course = courseRepository.findById(importQuizRequest.getCourseId())
@@ -170,8 +170,8 @@ public class QuizExcelService {
      * Returns [questionsCount, answersCount]
      */
     private int[] parseQuestionsAndAnswers(Sheet sheet, Quiz quiz) {
-        int questionCount = 0;
-        int answerCount = 0;
+        List<Question> questions = new ArrayList<>();
+        Map<Question, List<Answer>> questionAnswersMap = new LinkedHashMap<>();
         int orderIndex = 1;
 
         Question currentQuestion = null;
@@ -186,12 +186,6 @@ public class QuizExcelService {
             String type = typeCell.getStringCellValue();
 
             if ("QUESTION".equalsIgnoreCase(type)) {
-                // Save previous question if exists
-                if (currentQuestion != null) {
-                    questionRepository.save(currentQuestion);
-                    questionCount++;
-                }
-
                 // Create new question
                 currentQuestion = Question.builder()
                         .questionText(row.getCell(1).getStringCellValue())
@@ -201,29 +195,44 @@ public class QuizExcelService {
                         .quiz(quiz)
                         .build();
 
-                currentQuestion = questionRepository.save(currentQuestion);
+                questions.add(currentQuestion);
+                questionAnswersMap.put(currentQuestion, new ArrayList<>());
                 answerOrderIndex = 1;
 
             } else if ("ANSWER".equalsIgnoreCase(type) && currentQuestion != null) {
+                Cell answerTextCell = row.getCell(1);
+                if (answerTextCell == null) continue;
+
                 // Create answer for current question
                 Answer answer = Answer.builder()
-                        .answerText(row.getCell(1).getStringCellValue())
+                        .answerText(answerTextCell.getStringCellValue())
                         .isCorrect(parseBoolean(getCellValueAsString(row.getCell(2))))
                         .orderIndex(answerOrderIndex++)
                         .question(currentQuestion)
                         .build();
 
-                answerRepository.save(answer);
-                answerCount++;
+                questionAnswersMap.get(currentQuestion).add(answer);
             }
         }
 
-        // Save last question
-        if (currentQuestion != null) {
-            questionCount++;
+        // Batch save all questions first
+        List<Question> savedQuestions = questionRepository.saveAll(questions);
+        
+        // Collect all answers and link to saved questions
+        List<Answer> allAnswers = new ArrayList<>();
+        for (int i = 0; i < savedQuestions.size(); i++) {
+            Question savedQuestion = savedQuestions.get(i);
+            Question originalQuestion = questions.get(i);
+            
+            List<Answer> answersForQuestion = questionAnswersMap.get(originalQuestion);
+            answersForQuestion.forEach(answer -> answer.setQuestion(savedQuestion));
+            allAnswers.addAll(answersForQuestion);
         }
+        
+        // Batch save all answers
+        answerRepository.saveAll(allAnswers);
 
-        return new int[]{questionCount, answerCount};
+        return new int[]{savedQuestions.size(), allAnswers.size()};
     }
 
     /**
@@ -355,9 +364,17 @@ public class QuizExcelService {
             row.createCell(0).setCellValue(entry.getKey());
             row.createCell(1).setCellValue(quizAttempts.size());
             row.createCell(2).setCellValue(completed);
-            row.createCell(3).setCellValue(stats.getAverage());
-            row.createCell(4).setCellValue(stats.getMax());
-            row.createCell(5).setCellValue(stats.getMin());
+            
+            // Handle empty statistics (no scored attempts)
+            if (stats.getCount() > 0) {
+                row.createCell(3).setCellValue(stats.getAverage());
+                row.createCell(4).setCellValue(stats.getMax());
+                row.createCell(5).setCellValue(stats.getMin());
+            } else {
+                row.createCell(3).setCellValue("N/A");
+                row.createCell(4).setCellValue("N/A");
+                row.createCell(5).setCellValue("N/A");
+            }
         }
         
         // Auto-size columns
@@ -376,7 +393,7 @@ public class QuizExcelService {
         }
     }
 
-    void validateFileType(MultipartFile file) {
+    private void validateFileType(MultipartFile file) {
         String filename = file.getOriginalFilename();
         if (filename == null || (!filename.endsWith(".xlsx") && !filename.endsWith(".xls"))) {
             throw new AppException(ErrorCode.FILE_IMPORT_NOT_VALID);

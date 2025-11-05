@@ -217,8 +217,8 @@ public class QuizController {
 
     @Operation(summary = "Import quiz from Excel", description = "Import quiz with questions and answers from Excel file - Admin/Teacher only")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    @PostMapping("/import")
-    public ResponseEntity<?> importQuizFromExcel(@Valid @RequestBody ImportQuizRequest request) {
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> importQuizFromExcel(@Valid @ModelAttribute ImportQuizRequest request) {
         log.info("Request to import quiz from Excel file: {}", request.getFile().getOriginalFilename());
 
         var importResponse = quizExcelService.importQuizFromExcel(request);

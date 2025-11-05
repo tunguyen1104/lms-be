@@ -211,7 +211,7 @@ public class QuizService {
         quiz.setIsActive(!quiz.getIsActive());
         quizRepository.save(quiz);
 
-        log.info("Quiz status toggled to: {}", !quiz.getIsActive());
+        log.info("Quiz status toggled to: {}", quiz.getIsActive());
     }
 
     @Transactional

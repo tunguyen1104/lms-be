@@ -1,9 +1,11 @@
 package com.project.lms.modules.quiz.domain;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -169,5 +171,7 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             """)
     List<QuizAttempt> findByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
 
+    @Modifying
+    @Transactional
     void deleteByQuizId(Long quizId);
 }

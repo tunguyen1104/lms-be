@@ -573,7 +573,7 @@ public class QuizAttemptService {
             attempt.setScore(reviewQuizAttemptRequest.getAdjustedScore());
 
             // Recalculate percentage and passed status
-            Double percentage = maxScore > 0 ? (reviewQuizAttemptRequest.getAdjustedScore() / maxScore) * 100 : 0.0;
+            double percentage = maxScore > 0 ? (reviewQuizAttemptRequest.getAdjustedScore() / maxScore) * 100 : 0.0;
             attempt.setPercentage(percentage);
 
             boolean isPassed = quiz.getPassingPercentage() != null && percentage >= quiz.getPassingPercentage();
