@@ -31,10 +31,6 @@ public class Course extends BaseEntity {
     private String teacherName;
     private Long teacherId;
 
-    @Transient
-    @Builder.Default
-    private Integer enrolledCount = 0;
-
     @Enumerated(EnumType.STRING)
     private CourseStatus status;
 
