@@ -110,6 +110,22 @@ public class LessonController {
         );
     }
 
+    @Operation(summary = "Delete lesson video", description = "Delete video file or YouTube URL from a VIDEO type lesson (Admin/Teacher only)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @DeleteMapping("/{lessonId}/video")
+    public ResponseEntity<ApiResponse<?>> deleteLessonVideo(@PathVariable Long lessonId) {
+
+        log.info("Request to delete video for lesson ID: {}", lessonId);
+        lessonService.deleteLessonVideo(lessonId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Video deleted successfully")
+                        .build()
+        );
+    }
+
     @Operation(summary = "Get lesson materials", description = "Get all materials for a lesson")
     @GetMapping("/{lessonId}/materials")
     public ResponseEntity<ApiResponse<List<FileResponse>>> getLessonMaterials(@PathVariable Long lessonId) {

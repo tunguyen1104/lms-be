@@ -250,6 +250,46 @@ public class LessonService {
         return fileResponse;
     }
 
+    @Transactional
+    public void deleteLessonVideo(Long lessonId) {
+        log.info("Deleting video for lesson ID: {}", lessonId);
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        // Verify lesson type is VIDEO
+        if (lesson.getType() != Lesson.Type.VIDEO) {
+            throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
+        }
+
+        // Check if video exists
+        if (!StringUtils.hasText(lesson.getVideoUrl())) {
+            log.warn("No video found for lesson ID: {}", lessonId);
+            throw new AppException(ErrorCode.FILE_NOT_FOUND);
+        }
+
+        String videoUrl = lesson.getVideoUrl();
+
+        // Only delete from S3 if it's an uploaded video (not YouTube URL)
+        if (!isValidYoutubeUrl(videoUrl)) {
+            try {
+                fileService.deleteFile(videoUrl, true);
+                log.info("Deleted uploaded video file from S3 for lesson ID: {}", lessonId);
+            } catch (Exception e) {
+                log.error("Failed to delete video file from S3: {}", e.getMessage(), e);
+                throw new AppException(ErrorCode.FILE_DELETE_FAILED);
+            }
+        } else {
+            log.info("Removed YouTube URL for lesson ID: {}", lessonId);
+        }
+
+        // Clear the video URL from lesson
+        lesson.setVideoUrl(null);
+        lessonRepository.save(lesson);
+
+        log.info("Video deleted successfully for lesson ID: {}", lessonId);
+    }
+
     public List<FileResponse> getLessonMaterials(Long lessonId) {
         log.info("Fetching materials for lesson ID: {}", lessonId);
 
