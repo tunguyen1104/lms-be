@@ -17,6 +17,7 @@ public class LessonResponse implements Serializable {
     private String title;
     private Lesson.Type type;
     private String content;
+    private String videoUrl;
     private String description;
     private int duration;
     private int orderIndex;

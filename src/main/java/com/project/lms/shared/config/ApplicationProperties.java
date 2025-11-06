@@ -40,6 +40,7 @@ public class ApplicationProperties {
             private String avatarFolder = "avatars/";
             private String thumbnailFolder = "thumbnails/";
             private String materialFolder = "materials/";
+            private String videoFolder = "videos/";
             private String maxSize = "10MB";
         }
     }

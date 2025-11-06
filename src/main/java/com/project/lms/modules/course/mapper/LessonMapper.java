@@ -13,7 +13,8 @@ public interface LessonMapper {
     @Mapping(target = "type", source = "type")
     @Mapping(target = "description", source = "description")
     @Mapping(target = "duration", source = "duration")
-    @Mapping(target = "content", source = ".", qualifiedByName = "mapContentFromRequest")
+    @Mapping(target = "content", source = "content")
+    @Mapping(target = "videoUrl", source = "videoUrl")
     Lesson toEntity(LessonRequest request);
 
     LessonResponse toResponse(Lesson lesson);
@@ -23,18 +24,7 @@ public interface LessonMapper {
     @Mapping(target = "type", source = "type")
     @Mapping(target = "description", source = "description")
     @Mapping(target = "duration", source = "duration")
-    @Mapping(target = "content", source = ".", qualifiedByName = "mapContentFromRequest")
+    @Mapping(target = "content", source = "content")
+    @Mapping(target = "videoUrl", source = "videoUrl")
     void updateEntityFromRequest(LessonRequest request, @MappingTarget Lesson lesson);
-
-    // Helper method to map content based on lesson type
-    @Named("mapContentFromRequest")
-    default String mapContentFromRequest(LessonRequest request) {
-        if (request == null) return null;
-
-        return switch (request.getType()) {
-            case VIDEO -> request.getVideoUrl();
-            case PDF -> request.getPdfUrl();
-            case MARKDOWN -> request.getContent();
-        };
-    }
 }
