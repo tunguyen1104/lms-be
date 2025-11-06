@@ -21,6 +21,7 @@ public enum ErrorCode {
     USER_NOT_FOUND(1007, "User Not Found", HttpStatus.NOT_FOUND),
     USED_EMAIL_USED(1008, "Email already used", HttpStatus.BAD_REQUEST),
     ROLE_NOT_FOUND(1009, "Role Not Found", HttpStatus.NOT_FOUND),
+    ROLE_ALREADY_EXISTS(1014, "Role already exists", HttpStatus.BAD_REQUEST),
     INVALID_REQUEST(1010, "Invalid Request", HttpStatus.BAD_REQUEST),
 
     INVALID_TOKEN_TYPE(1011, "Invalid Token Type", HttpStatus.BAD_REQUEST),
