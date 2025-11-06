@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -20,4 +21,7 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
 
     @Query("SELECT c FROM Chapter c LEFT JOIN FETCH c.lessons WHERE c.course.id = :courseId AND c.orderIndex < :orderIndex ORDER BY c.orderIndex DESC")
     List<Chapter> findByCourseIdAndOrderIndexLessThanOrderByOrderIndexDesc(@Param("courseId") Long courseId, @Param("orderIndex") Integer orderIndex);
+
+    @Query("SELECT DISTINCT c FROM Chapter c JOIN FETCH c.course WHERE c.id IN :ids")
+    List<Chapter> findAllByIdWithCourse(@Param("ids") Collection<Long> ids);
 }

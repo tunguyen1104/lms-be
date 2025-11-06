@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,4 +38,7 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     @Query("SELECT l FROM Lesson l WHERE l.chapter.id = :chapterId AND l.orderIndex < :orderIndex ORDER BY l.orderIndex DESC")
     List<Lesson> findByChapterIdAndOrderIndexLessThanOrderByOrderIndexDesc(@Param("chapterId") Long chapterId, @Param("orderIndex") Integer orderIndex);
+
+    @Query("SELECT DISTINCT l FROM Lesson l JOIN FETCH l.chapter WHERE l.id IN :ids")
+    List<Lesson> findAllByIdWithChapter(@Param("ids") Collection<Long> ids);
 }

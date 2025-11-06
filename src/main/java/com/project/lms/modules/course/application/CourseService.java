@@ -3,6 +3,7 @@ package com.project.lms.modules.course.application;
 import com.project.lms.modules.course.api.dto.CourseCreationRequest;
 import com.project.lms.modules.course.api.dto.CourseResponse;
 import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
+import com.project.lms.modules.course.api.dto.ReorderTableOfContentsRequest;
 import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.CourseMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
@@ -40,6 +41,8 @@ public class CourseService {
 
     CourseRepository courseRepository;
     CategoryRepository categoryRepository;
+    ChapterRepository chapterRepository;
+    LessonRepository lessonRepository;
     CourseMapper courseMapper;
     UserRepository userRepository;
     AuthenticationFacade authenticationFacade;
@@ -87,7 +90,7 @@ public class CourseService {
         boolean isOwner = isAdmin || course.getTeacherId().equals(user.getId());
 
         if (!isOwner) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
+            throw new AppException(ErrorCode.COURSE_ACCESS_DENIED);
         }
     }
 
@@ -218,4 +221,105 @@ public class CourseService {
 
         return coursePage.map(courseMapper::toResponse);
     }
+    
+    /**
+     * Reorder entire Table of Contents (chapters and lessons) for a course
+     * This allows drag-and-drop reordering from frontend
+     * Optimized to avoid N+1 queries by batch loading and updating
+     */
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @Transactional
+    public void reorderTableOfContents(Long courseId, ReorderTableOfContentsRequest request) {
+        log.info("Reordering table of contents for course: {}", courseId);
+        
+        // Verify course exists and user has permission
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        this.checkCoursePermission(course);
+        
+        // Extract all chapter IDs and lesson IDs from request
+        Set<Long> chapterIds = request.getChapters().stream()
+                .map(ReorderTableOfContentsRequest.ChapterOrder::getChapterId)
+                .collect(Collectors.toSet());
+        
+        Set<Long> lessonIds = request.getChapters().stream()
+                .filter(ch -> ch.getLessons() != null && !ch.getLessons().isEmpty())
+                .flatMap(ch -> ch.getLessons().stream())
+                .map(ReorderTableOfContentsRequest.LessonOrder::getLessonId)
+                .collect(Collectors.toSet());
+        
+        // Batch load all chapters at once
+        List<Chapter> chapters = chapterRepository.findAllByIdWithCourse(chapterIds);
+        
+        // Validate all chapters exist
+        if (chapters.size() != chapterIds.size()) {
+            throw new AppException(ErrorCode.CHAPTER_NOT_FOUND);
+        }
+        
+        // Create chapter ID
+        var chapterMap = chapters.stream()
+                .collect(Collectors.toMap(Chapter::getId, ch -> ch));
+        
+        // Validate all chapters belong to the course
+        for (Chapter chapter : chapters) {
+            if (!chapter.getCourse().getId().equals(courseId)) {
+                throw new AppException(ErrorCode.CHAPTER_ACCESS_DENIED);
+            }
+        }
+        
+        // Batch load all lessons at once
+        List<Lesson> lessons = lessonIds.isEmpty() ? 
+                List.of() : lessonRepository.findAllByIdWithChapter(lessonIds);
+        
+        // Validate all lessons exist
+        if (!lessonIds.isEmpty() && lessons.size() != lessonIds.size()) {
+            throw new AppException(ErrorCode.LESSON_NOT_FOUND);
+        }
+        
+        // Create lesson ID
+        var lessonMap = lessons.stream()
+                .collect(Collectors.toMap(Lesson::getId, l -> l));
+        
+        // Validate all lessons belong to their respective chapters
+        for (ReorderTableOfContentsRequest.ChapterOrder chapterOrder : request.getChapters()) {
+            if (chapterOrder.getLessons() != null && !chapterOrder.getLessons().isEmpty()) {
+                for (ReorderTableOfContentsRequest.LessonOrder lessonOrder : chapterOrder.getLessons()) {
+                    Lesson lesson = lessonMap.get(lessonOrder.getLessonId());
+                    if (lesson != null && !lesson.getChapter().getId().equals(chapterOrder.getChapterId())) {
+                        throw new AppException(ErrorCode.LESSON_ACCESS_DENIED);
+                    }
+                }
+            }
+        }
+        
+        // Update chapter order indexes in memory
+        for (ReorderTableOfContentsRequest.ChapterOrder chapterOrder : request.getChapters()) {
+            Chapter chapter = chapterMap.get(chapterOrder.getChapterId());
+            if (chapter != null) {
+                chapter.setOrderIndex(chapterOrder.getOrderIndex());
+            }
+        }
+        
+        // Update lesson order indexes in memory
+        for (ReorderTableOfContentsRequest.ChapterOrder chapterOrder : request.getChapters()) {
+            if (chapterOrder.getLessons() != null && !chapterOrder.getLessons().isEmpty()) {
+                for (ReorderTableOfContentsRequest.LessonOrder lessonOrder : chapterOrder.getLessons()) {
+                    Lesson lesson = lessonMap.get(lessonOrder.getLessonId());
+                    if (lesson != null) {
+                        lesson.setOrderIndex(lessonOrder.getOrderIndex());
+                    }
+                }
+            }
+        }
+
+        chapterRepository.saveAll(chapters);
+
+        if (!lessons.isEmpty()) {
+            lessonRepository.saveAll(lessons);
+        }
+        
+        log.info("Successfully reordered {} chapter(s) and {} lesson(s) for course {}",
+                chapters.size(), lessons.size(), courseId);
+    }
+
 }

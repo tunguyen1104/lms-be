@@ -2,6 +2,7 @@ package com.project.lms.modules.course.api;
 
 import com.project.lms.modules.course.api.dto.CourseCreationRequest;
 import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
+import com.project.lms.modules.course.api.dto.ReorderTableOfContentsRequest;
 import com.project.lms.modules.course.application.CourseService;
 import com.project.lms.modules.course.domain.CourseStatus;
 import com.project.lms.modules.course.domain.Difficulty;
@@ -145,6 +146,30 @@ public class CourseController {
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
                         .data(courses)
+                        .build()
+        );
+    }
+    
+    @Operation(
+            summary = "Reorder table of contents",
+            description = """
+        Reorder chapters and lessons in a course's table of contents.
+        Allows frontend drag-and-drop functionality to update the order of chapters and their lessons.
+        Only the course teacher or admin can perform this operation.
+        """
+    )
+    @PutMapping("/{courseId}/reorder-toc")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    public ResponseEntity<?> reorderTableOfContents(@PathVariable @NotNull Long courseId, @Valid @RequestBody ReorderTableOfContentsRequest request) {
+        
+        log.info("Request to reorder table of contents for course: {}", courseId);
+
+        courseService.reorderTableOfContents(courseId, request);
+        
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Table of contents reordered successfully")
                         .build()
         );
     }
