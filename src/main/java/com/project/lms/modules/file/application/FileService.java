@@ -10,6 +10,7 @@ import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRole;
 import com.project.lms.shared.config.ApplicationProperties;
 import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.enums.FileType;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.service.S3Service;
 import com.project.lms.shared.utils.AuthenticationFacade;
@@ -36,7 +37,7 @@ public class FileService {
         User user = authenticationFacade.getAuthenticatedUser();
         log.info("Request to upload avatar for user ID: {}", user.getId());
 
-        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder());
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder(), FileType.IMAGE);
         // Update user's avatar URL in database
         userService.updateUserAvatar(user.getId(), file.getUrl());
 
@@ -47,19 +48,26 @@ public class FileService {
         User user = authenticationFacade.getAuthenticatedUser();
         log.info("Request to upload thumbnail for user ID: {}", user.getId());
 
-        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getThumbnailFolder());
+        FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getThumbnailFolder(), FileType.IMAGE);
         return file.getUrl();
+    }
+
+    public FileResponse uploadLessonVideo(MultipartFile uploadFile, Long lessonId) {
+        User user = authenticationFacade.getAuthenticatedUser();
+        log.info("Request to upload lesson video for lesson ID: {} by user ID: {}", lessonId, user.getId());
+
+        return this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getVideoFolder(), FileType.VIDEO);
     }
 
     public FileResponse uploadLessonMaterial(MultipartFile uploadFile, Long lessonId) {
         User user = authenticationFacade.getAuthenticatedUser();
-        log.info("Request to upload lesson material for lesson ID: {} by user ID: {}", lessonId, user.getId());
+        log.info("Request to upload lesson PDF for lesson ID: {} by user ID: {}", lessonId, user.getId());
 
-        return this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getMaterialFolder());
+        return this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getMaterialFolder(), FileType.PDF);
     }
 
-    public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder) {
-        FileManagement fileManagement = s3Service.uploadFile(uploadedFile, user.getId(), folder);
+    public FileResponse uploadFile(MultipartFile uploadedFile, User user, String folder, FileType fileType) {
+        FileManagement fileManagement = s3Service.uploadFile(uploadedFile, user.getId(), folder, fileType);
         fileManagement.setUploadedBy(user);
         fileRepository.save(fileManagement);
         return fileMapper.toFileResponse(fileManagement);

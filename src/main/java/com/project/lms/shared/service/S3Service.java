@@ -4,6 +4,7 @@ import com.project.lms.modules.file.domain.FileManagement;
 import com.project.lms.shared.config.ApplicationProperties;
 import com.project.lms.shared.config.AwsProperties;
 import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.enums.FileType;
 import com.project.lms.shared.exceptions.AppException;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -31,13 +32,26 @@ public class S3Service {
     AwsProperties awsProperties;
     ApplicationProperties applicationProperties;
 
-    public final long MAX_FILE_SIZE = 10 * 1024 * 1024;
-    public final String[] ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/gif"};
+    // Image validation constants
+    public final long MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
+    public final String[] ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/gif"};
+    
+    // Video validation constants
+    public final long MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500MB
+    public final String[] ALLOWED_VIDEO_TYPES = {"video/mp4", "video/mpeg", "video/quicktime", "video/x-msvideo", "video/webm"};
 
-    public FileManagement uploadFile(MultipartFile file, Long userId, String folder) {
+    // PDF validation constants
+    public final long MAX_PDF_SIZE = 50 * 1024 * 1024; // 50MB
+    public final String[] ALLOWED_PDF_TYPES = {"application/pdf"};
+
+    public FileManagement uploadFile(MultipartFile file, Long userId, String folder, FileType fileType) throws AppException {
         try {
-            // Validate file
-            validateFile(file);
+            // Validate file based on type
+            switch (fileType) {
+                case IMAGE -> validateImageFile(file);
+                case VIDEO -> validateVideoFile(file);
+                case PDF -> validatePdfFile(file);
+            }
 
             // Generate unique file name
             String fileName = generateFileName(file.getOriginalFilename(), userId);
@@ -57,7 +71,7 @@ public class S3Service {
 
             // Return the file URL
             String fileUrl = String.format("https://%s.s3.%s.amazonaws.com/%s", awsProperties.getS3().getBucketName(), awsProperties.getS3().getRegion(), key);
-            log.info("Successfully uploaded avatar for user {} to S3: {}", userId, fileUrl);
+            log.info("Successfully uploaded {} for user {} to S3: {}", fileType.name(), userId, fileUrl);
 
             return FileManagement.builder()
                     .id(UUID.randomUUID().toString())
@@ -70,7 +84,7 @@ public class S3Service {
                     .build();
 
         } catch (IOException e) {
-            log.error("Error uploading avatar for user {}: {}", userId, e.getMessage());
+            log.error("Error uploading {} for user {}: {}", fileType.name(), userId, e.getMessage());
             throw new AppException(ErrorCode.FILE_UPLOAD_FAILED);
         }
     }
@@ -99,18 +113,18 @@ public class S3Service {
         return String.format("user_%d_%s%s", userId, UUID.randomUUID(), extension);
     }
 
-    private void validateFile(MultipartFile file) {
+    private void validateImageFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File cannot be empty");
         }
 
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException("File size cannot exceed " + (MAX_FILE_SIZE / (1024 * 1024)) + "MB");
+        if (file.getSize() > MAX_IMAGE_SIZE) {
+            throw new IllegalArgumentException("File size cannot exceed " + (MAX_IMAGE_SIZE / (1024 * 1024)) + "MB");
         }
 
         String contentType = file.getContentType();
         boolean isValidContentType = false;
-        for (String allowedType : ALLOWED_CONTENT_TYPES) {
+        for (String allowedType : ALLOWED_IMAGE_TYPES) {
             if (allowedType.equals(contentType)) {
                 isValidContentType = true;
                 break;
@@ -119,6 +133,52 @@ public class S3Service {
 
         if (!isValidContentType) {
             throw new IllegalArgumentException("Invalid file type. Only JPEG, JPG, PNG, and GIF are allowed");
+        }
+    }
+
+    private void validateVideoFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Video file cannot be empty");
+        }
+
+        if (file.getSize() > MAX_VIDEO_SIZE) {
+            throw new IllegalArgumentException("Video file size cannot exceed " + (MAX_VIDEO_SIZE / (1024 * 1024)) + "MB");
+        }
+
+        String contentType = file.getContentType();
+        boolean isValidContentType = false;
+        for (String allowedType : ALLOWED_VIDEO_TYPES) {
+            if (allowedType.equals(contentType)) {
+                isValidContentType = true;
+                break;
+            }
+        }
+
+        if (!isValidContentType) {
+            throw new IllegalArgumentException("Invalid video file type. Only MP4, MPEG, MOV, AVI, and WEBM are allowed");
+        }
+    }
+
+    private void validatePdfFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file cannot be empty");
+        }
+
+        if (file.getSize() > MAX_PDF_SIZE) {
+            throw new IllegalArgumentException("PDF file size cannot exceed " + (MAX_PDF_SIZE / (1024 * 1024)) + "MB");
+        }
+
+        String contentType = file.getContentType();
+        boolean isValidContentType = false;
+        for (String allowedType : ALLOWED_PDF_TYPES) {
+            if (allowedType.equals(contentType)) {
+                isValidContentType = true;
+                break;
+            }
+        }
+
+        if (!isValidContentType) {
+            throw new IllegalArgumentException("Invalid file type. Only PDF files are allowed");
         }
     }
 
