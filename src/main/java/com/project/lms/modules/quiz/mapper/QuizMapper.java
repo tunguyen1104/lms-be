@@ -1,6 +1,10 @@
 package com.project.lms.modules.quiz.mapper;
 
-import com.project.lms.modules.quiz.api.dto.*;
+import com.project.lms.modules.quiz.api.dto.request.*;
+import com.project.lms.modules.quiz.api.dto.response.AnswerResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuestionResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuizDetailResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuizResponse;
 import com.project.lms.modules.quiz.domain.Answer;
 import com.project.lms.modules.quiz.domain.Question;
 import com.project.lms.modules.quiz.domain.Quiz;

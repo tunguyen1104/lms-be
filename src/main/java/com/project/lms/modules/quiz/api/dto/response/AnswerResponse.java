@@ -1,4 +1,4 @@
-package com.project.lms.modules.quiz.api.dto;
+package com.project.lms.modules.quiz.api.dto.response;
 
 import lombok.*;
 

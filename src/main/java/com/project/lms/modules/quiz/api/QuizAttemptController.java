@@ -1,6 +1,6 @@
 package com.project.lms.modules.quiz.api;
 
-import com.project.lms.modules.quiz.api.dto.QuizResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuizResponse;
 import com.project.lms.modules.quiz.api.dto.request.ReviewQuizAttemptRequest;
 import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;
 import com.project.lms.modules.quiz.api.dto.request.SubmitQuizRequest;

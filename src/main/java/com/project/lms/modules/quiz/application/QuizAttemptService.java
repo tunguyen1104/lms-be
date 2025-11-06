@@ -3,7 +3,7 @@ package com.project.lms.modules.quiz.application;
 import com.project.lms.modules.course.domain.Course;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
-import com.project.lms.modules.quiz.api.dto.QuizResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuizResponse;
 import com.project.lms.modules.quiz.api.dto.request.QuizAttemptAnswerRequest;
 import com.project.lms.modules.quiz.api.dto.request.ReviewQuizAttemptRequest;
 import com.project.lms.modules.quiz.api.dto.request.SaveProgressRequest;

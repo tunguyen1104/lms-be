@@ -1,7 +1,6 @@
 package com.project.lms.modules.quiz.api.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.project.lms.modules.quiz.api.dto.AnswerResponse;
 import com.project.lms.modules.quiz.domain.QuestionType;
 import lombok.*;
 import lombok.experimental.FieldDefaults;

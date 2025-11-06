@@ -1,10 +1,10 @@
 package com.project.lms.modules.quiz.api;
 
-import com.project.lms.modules.quiz.api.dto.QuestionRequest;
-import com.project.lms.modules.quiz.api.dto.QuestionUpdateRequest;
-import com.project.lms.modules.quiz.api.dto.QuizCreationRequest;
-import com.project.lms.modules.quiz.api.dto.QuizUpdateRequest;
-import com.project.lms.modules.quiz.api.dto.UpdateQuestionOrderRequest;
+import com.project.lms.modules.quiz.api.dto.request.QuestionRequest;
+import com.project.lms.modules.quiz.api.dto.request.QuestionUpdateRequest;
+import com.project.lms.modules.quiz.api.dto.request.QuizCreationRequest;
+import com.project.lms.modules.quiz.api.dto.request.QuizUpdateRequest;
+import com.project.lms.modules.quiz.api.dto.request.UpdateQuestionOrderRequest;
 import com.project.lms.modules.quiz.api.dto.request.ImportQuizRequest;
 import com.project.lms.modules.quiz.application.QuizExcelService;
 import com.project.lms.modules.quiz.application.QuizService;

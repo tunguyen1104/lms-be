@@ -1,7 +1,7 @@
 package com.project.lms.modules.quiz.mapper;
 
-import com.project.lms.modules.quiz.api.dto.AnswerResponse;
-import com.project.lms.modules.quiz.api.dto.QuestionResponse;
+import com.project.lms.modules.quiz.api.dto.response.AnswerResponse;
+import com.project.lms.modules.quiz.api.dto.response.QuestionResponse;
 import com.project.lms.modules.quiz.api.dto.response.*;
 import com.project.lms.modules.quiz.domain.*;
 import org.springframework.stereotype.Component;

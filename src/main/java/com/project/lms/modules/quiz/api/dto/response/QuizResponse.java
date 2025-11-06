@@ -1,4 +1,4 @@
-package com.project.lms.modules.quiz.api.dto;
+package com.project.lms.modules.quiz.api.dto.response;
 
 import com.project.lms.modules.quiz.domain.QuizType;
 import com.project.lms.modules.quiz.domain.ScoringMethod;

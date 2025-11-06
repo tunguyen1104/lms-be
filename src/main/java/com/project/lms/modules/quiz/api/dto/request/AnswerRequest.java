@@ -1,4 +1,4 @@
-package com.project.lms.modules.quiz.api.dto;
+package com.project.lms.modules.quiz.api.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

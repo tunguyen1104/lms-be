@@ -1,4 +1,4 @@
-package com.project.lms.modules.quiz.api.dto;
+package com.project.lms.modules.quiz.api.dto.request;
 
 import com.project.lms.modules.quiz.domain.QuestionType;
 import jakarta.validation.Valid;
