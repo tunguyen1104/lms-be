@@ -41,15 +41,14 @@ public class LessonService {
     FileMapper fileMapper;
 
     @Transactional
-    public LessonResponse createLesson(Long chapterId, LessonRequest lessonRequest) {
+    public LessonResponse createLesson(Long chapterId, LessonRequest lessonRequest, MultipartFile videoFile) {
         log.info("Creating new lesson: {}", lessonRequest.getTitle());
         
         Chapter chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
 
-        if (isInvalidContent(lessonRequest)) {
-            throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
-        }
+        // Validate content based on lesson type
+        validateLessonContent(lessonRequest, videoFile);
 
         if (lessonRepository.existsByTitleAndChapter_Id(lessonRequest.getTitle(), chapter.getId())) {
             throw new AppException(ErrorCode.LESSON_TITLE_EXISTED);
@@ -59,6 +58,13 @@ public class LessonService {
         lesson.setOrderIndex(lessonRepository.getNextOrderIndexLessonByChapter(chapterId));
         lesson.setChapter(chapter);
 
+        // Handle video upload if provided
+        if (videoFile != null && !videoFile.isEmpty() && lesson.getType() == Lesson.Type.VIDEO) {
+            FileResponse fileResponse = fileService.uploadLessonVideo(videoFile, null);
+            lesson.setVideoUrl(fileResponse.getUrl());
+            log.info("Video uploaded for new lesson with URL: {}", fileResponse.getUrl());
+        }
+
         Lesson savedLesson = lessonRepository.save(lesson);
 
         log.info("Lesson created successfully with ID: {}", savedLesson.getId());
@@ -66,19 +72,36 @@ public class LessonService {
     }
 
     @Transactional
-    public LessonResponse updateLesson(Long id, LessonRequest lessonRequest) {
+    public LessonResponse updateLesson(Long id, LessonRequest lessonRequest, MultipartFile videoFile) {
         log.info("Updating lesson {}: {}", id, lessonRequest.getTitle());
 
         Lesson existingLesson = lessonRepository.findByIdWithChapters(id)
                 .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
 
-        if (isInvalidContent(lessonRequest)) {
-            throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
-        }
+        // Validate content based on lesson type
+        validateLessonContent(lessonRequest, videoFile);
 
         if (!existingLesson.getTitle().equals(lessonRequest.getTitle()) &&
                 lessonRepository.existsByTitleInChapter(existingLesson.getChapter().getId(), lessonRequest.getTitle(), existingLesson.getId())) {
             throw new AppException(ErrorCode.LESSON_TITLE_EXISTED);
+        }
+
+        // Handle video upload if provided
+        if (videoFile != null && !videoFile.isEmpty() && lessonRequest.getType() == Lesson.Type.VIDEO) {
+            // Delete old video if exists and it's not a YouTube URL
+            if (StringUtils.hasText(existingLesson.getVideoUrl()) && !isValidYoutubeUrl(existingLesson.getVideoUrl())) {
+                try {
+                    fileService.deleteFile(existingLesson.getVideoUrl(), true);
+                    log.info("Deleted old video for lesson ID: {}", id);
+                } catch (Exception e) {
+                    log.warn("Failed to delete old video: {}", e.getMessage());
+                }
+            }
+            
+            // Upload new video
+            FileResponse fileResponse = fileService.uploadLessonVideo(videoFile, id);
+            existingLesson.setVideoUrl(fileResponse.getUrl());
+            log.info("Video uploaded for lesson ID: {} with URL: {}", id, fileResponse.getUrl());
         }
 
         lessonMapper.updateEntityFromRequest(lessonRequest, existingLesson);
@@ -89,13 +112,36 @@ public class LessonService {
         return lessonMapper.toResponse(updatedLesson);
     }
 
-    private boolean isInvalidContent(LessonRequest lessonRequest) {
-        return switch (lessonRequest.getType()) {
-            // StringUtils.hasText() returns false if the string is null or empty.
-            case VIDEO -> !StringUtils.hasText(lessonRequest.getVideoUrl());
-            case PDF -> !StringUtils.hasText(lessonRequest.getPdfUrl());
-            case MARKDOWN -> !StringUtils.hasText(lessonRequest.getContent());
-        };
+    private void validateLessonContent(LessonRequest lessonRequest, MultipartFile videoFile) {
+        switch (lessonRequest.getType()) {
+            case MARKDOWN -> {
+                if (!StringUtils.hasText(lessonRequest.getContent())) {
+                    throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
+                }
+            }
+            case VIDEO -> {
+                // Video can come from: uploaded file, videoUrl (uploaded URL), or neither (will be added later)
+                // No strict validation needed here - it's optional during create/update
+            }
+            case YOUTUBE -> {
+                // YouTube URL must be provided and valid
+                if (!StringUtils.hasText(lessonRequest.getVideoUrl()) || !isValidYoutubeUrl(lessonRequest.getVideoUrl())) {
+                    throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
+    private boolean isValidYoutubeUrl(String url) {
+        if (!StringUtils.hasText(url)) {
+            return false;
+        }
+        // Check for common YouTube URL patterns
+        return url.contains("youtube.com/watch?v=") ||
+                url.contains("youtu.be/") ||
+                url.contains("youtube.com/embed/") ||
+                url.contains("youtube.com/v/");
     }
 
     @Transactional

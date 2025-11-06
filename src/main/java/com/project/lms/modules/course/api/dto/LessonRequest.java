@@ -29,7 +29,4 @@ public class LessonRequest implements Serializable {
 
     @Size(max = 500, message = "Video URL cannot exceed 500 characters")
     private String videoUrl;
-
-    @Size(max = 500, message = "PDF URL cannot exceed 500 characters")
-    private String pdfUrl;
 }

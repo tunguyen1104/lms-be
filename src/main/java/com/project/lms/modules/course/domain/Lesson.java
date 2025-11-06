@@ -29,6 +29,9 @@ public class Lesson extends BaseEntity {
     @Lob
     private String content;
 
+    @Column(length = 500)
+    private String videoUrl;
+
     @Column(nullable = false)
     private int duration;
 
@@ -44,7 +47,7 @@ public class Lesson extends BaseEntity {
 
     public enum Type {
         VIDEO,
-        PDF,
+        YOUTUBE,
         MARKDOWN
     }
 }

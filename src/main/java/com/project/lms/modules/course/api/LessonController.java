@@ -35,11 +35,15 @@ public class LessonController {
     
     @Operation(summary = "Create new lesson", description = "Create a new lesson for a chapter (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    @PostMapping("/{chapterId}")
-    public ResponseEntity<?> createLesson(@PathVariable @NotNull Long chapterId, @Valid @RequestBody LessonRequest lessonRequest) {
+    @PostMapping(value = "/{chapterId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> createLesson(
+            @PathVariable @NotNull Long chapterId,
+            @Valid @ModelAttribute LessonRequest lessonRequest,
+            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile) {
+        
         log.info("Request to create lesson: {} in chapterId: {}", lessonRequest.getTitle(), chapterId);
         
-        var createdLesson = lessonService.createLesson(chapterId, lessonRequest);
+        var createdLesson = lessonService.createLesson(chapterId, lessonRequest, videoFile);
         
         return ResponseEntity.ok(
                 ApiResponse.builder()
@@ -52,13 +56,15 @@ public class LessonController {
     
     @Operation(summary = "Update lesson", description = "Update an existing lesson (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    @PutMapping("/{id}")
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateLesson(
             @PathVariable @NotNull Long id,
-            @Valid @RequestBody LessonRequest lesson) {
-        log.info("Request to update lesson {}: {}", id, lesson.getTitle());
+            @Valid @ModelAttribute LessonRequest lessonRequest,
+            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile) {
         
-        var updatedLesson = lessonService.updateLesson(id, lesson);
+        log.info("Request to update lesson {}: {}", id, lessonRequest.getTitle());
+        
+        var updatedLesson = lessonService.updateLesson(id, lessonRequest, videoFile);
         
         return ResponseEntity.ok(
                 ApiResponse.builder()
