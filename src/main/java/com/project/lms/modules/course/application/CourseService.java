@@ -371,7 +371,6 @@ public class CourseService {
         
         // Batch create all lessons at once
         List<Lesson> allLessons = new ArrayList<>();
-        int totalLessons = 0;
         
         for (int chapterIndex = 0; chapterIndex < savedChapters.size(); chapterIndex++) {
             Chapter savedChapter = savedChapters.get(chapterIndex);
@@ -405,7 +404,6 @@ public class CourseService {
                             .build();
                     
                     allLessons.add(lesson);
-                    totalLessons++;
                 }
             }
         }
@@ -414,32 +412,38 @@ public class CourseService {
         List<Lesson> savedLessons = allLessons.isEmpty() ? List.of() : lessonRepository.saveAll(allLessons);
         log.info("Batch created {} lessons for {} chapters", savedLessons.size(), savedChapters.size());
         
+        // Group saved lessons by chapter ID for efficient lookup
+        var lessonsByChapterId = savedLessons.stream()
+                .collect(Collectors.groupingBy(
+                        lesson -> lesson.getChapter().getId(),
+                        Collectors.collectingAndThen(
+                                Collectors.toList(),
+                                list -> {
+                                    list.sort((l1, l2) -> Integer.compare(l1.getOrderIndex(), l2.getOrderIndex()));
+                                    return list;
+                                }
+                        )
+                ));
+        
         // Build response structure
         List<TableOfContentsResponse.ChapterTableOfContents> chaptersResponse = new ArrayList<>();
-        int lessonIndexCounter = 0;
         
-        for (int chapterIndex = 0; chapterIndex < savedChapters.size(); chapterIndex++) {
-            Chapter savedChapter = savedChapters.get(chapterIndex);
-            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
-            
+        for (Chapter savedChapter : savedChapters) {
             List<TableOfContentsResponse.LessonTableOfContents> lessonsResponse = new ArrayList<>();
             int chapterDuration = 0;
             
-            // Get lessons for this chapter from savedLessons list
-            if (chapterReq.getLessons() != null && !chapterReq.getLessons().isEmpty()) {
-                for (int i = 0; i < chapterReq.getLessons().size(); i++) {
-                    Lesson savedLesson = savedLessons.get(lessonIndexCounter++);
-                    
-                    lessonsResponse.add(TableOfContentsResponse.LessonTableOfContents.builder()
-                            .id(savedLesson.getId())
-                            .title(savedLesson.getTitle())
-                            .type(savedLesson.getType())
-                            .duration(savedLesson.getDuration())
-                            .orderIndex(savedLesson.getOrderIndex())
-                            .build());
-                    
-                    chapterDuration += savedLesson.getDuration();
-                }
+            // Get lessons for this chapter from the grouped map
+            List<Lesson> chapterLessons = lessonsByChapterId.getOrDefault(savedChapter.getId(), List.of());
+            for (Lesson savedLesson : chapterLessons) {
+                lessonsResponse.add(TableOfContentsResponse.LessonTableOfContents.builder()
+                        .id(savedLesson.getId())
+                        .title(savedLesson.getTitle())
+                        .type(savedLesson.getType())
+                        .duration(savedLesson.getDuration())
+                        .orderIndex(savedLesson.getOrderIndex())
+                        .build());
+                
+                chapterDuration += savedLesson.getDuration();
             }
             
             chaptersResponse.add(TableOfContentsResponse.ChapterTableOfContents.builder()
@@ -460,7 +464,7 @@ public class CourseService {
                 .build();
         
         log.info("Successfully created course {} with {} chapters and {} lessons (optimized batch creation)", 
-                courseResponse.getId(), savedChapters.size(), totalLessons);
+                courseResponse.getId(), savedChapters.size(), savedLessons.size());
         
         return response;
     }
