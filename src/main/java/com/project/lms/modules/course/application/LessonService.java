@@ -112,11 +112,11 @@ public class LessonService {
         return lessonMapper.toResponse(updatedLesson);
     }
 
-    private void validateLessonContent(LessonRequest lessonRequest, MultipartFile videoFile) {
+    public void validateLessonContent(LessonRequest lessonRequest, MultipartFile videoFile) {
         switch (lessonRequest.getType()) {
             case MARKDOWN -> {
                 if (!StringUtils.hasText(lessonRequest.getContent())) {
-                    throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
+                    throw new AppException(ErrorCode.LESSON_CONTENT_REQUIRED);
                 }
             }
             case VIDEO -> {
@@ -126,7 +126,7 @@ public class LessonService {
             case YOUTUBE -> {
                 // YouTube URL must be provided and valid
                 if (!StringUtils.hasText(lessonRequest.getVideoUrl()) || !isValidYoutubeUrl(lessonRequest.getVideoUrl())) {
-                    throw new AppException(ErrorCode.INVALID_LESSON_CONTENT);
+                    throw new AppException(ErrorCode.INVALID_YOUTUBE_URL);
                 }
             }
         }
