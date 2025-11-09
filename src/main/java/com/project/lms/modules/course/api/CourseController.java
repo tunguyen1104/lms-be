@@ -2,12 +2,15 @@ package com.project.lms.modules.course.api;
 
 import com.project.lms.modules.course.api.dto.CourseCreationRequest;
 import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
+import com.project.lms.modules.course.api.dto.CourseWithContentRequest;
 import com.project.lms.modules.course.api.dto.ReorderTableOfContentsRequest;
 import com.project.lms.modules.course.application.CourseService;
 import com.project.lms.modules.course.domain.CourseStatus;
 import com.project.lms.modules.course.domain.Difficulty;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -26,9 +29,39 @@ import org.springframework.web.multipart.MultipartFile;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "Course Management", description = "APIs for managing courses")
+@Tag(name = "Course Management", description = "APIs for managing courses, including creation with complete content structure")
+@SecurityRequirement(name = "Bearer Authentication")
 public class CourseController {
     CourseService  courseService;
+
+    @Operation(
+            summary = "Create complete course with content",
+            description = """
+                Create a new course with its complete structure (chapters and lessons) in a single API call.
+                This is ideal for importing courses or creating full course structures at once.
+                Returns the complete table of contents with course information.
+                """
+    )
+    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PostMapping(value = "/with-content", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> createCourseWithContent(
+            @Parameter(description = "Complete course data including chapters and lessons in JSON format", required = true)
+            @Valid @RequestPart("course") CourseWithContentRequest request,
+            @Parameter(description = "Optional thumbnail image file for the course (JPEG, PNG, max 5MB)")
+            @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail) {
+        
+        log.info("Request to create complete course with content: {}", request.getCourse().getTitle());
+        
+        var tableOfContents = courseService.createCourseWithContent(request, thumbnail);
+        
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(tableOfContents)
+                        .message("Course with complete content created successfully")
+                        .build()
+        );
+    }
 
     @Operation(summary = "Create new course", description = "Create a new course (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")

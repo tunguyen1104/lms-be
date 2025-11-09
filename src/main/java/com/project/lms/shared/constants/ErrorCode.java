@@ -63,6 +63,8 @@ public enum ErrorCode {
     INVALID_LESSON_CONTENT(6004, "Invalid lesson content for the specified type", HttpStatus.BAD_REQUEST),
     LESSON_NOT_IN_COURSE(6005, "Lesson does not belong to the specified course", HttpStatus.BAD_REQUEST),
     CONFLICT(6006, "Lesson has been modified by another operation. Please retry your request.", HttpStatus.CONFLICT),
+    LESSON_CONTENT_REQUIRED(6007, "Content is required for MARKDOWN type lessons", HttpStatus.BAD_REQUEST),
+    INVALID_YOUTUBE_URL(6008, "Invalid YouTube URL format", HttpStatus.BAD_REQUEST),
 
     // Enrollment errors:
     ENROLLMENT_NOT_FOUND(8001, "Enrollment Not Found", HttpStatus.NOT_FOUND),

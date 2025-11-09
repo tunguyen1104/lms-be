@@ -1,9 +1,6 @@
 package com.project.lms.modules.course.application;
 
-import com.project.lms.modules.course.api.dto.CourseCreationRequest;
-import com.project.lms.modules.course.api.dto.CourseResponse;
-import com.project.lms.modules.course.api.dto.CourseUpdateRequest;
-import com.project.lms.modules.course.api.dto.ReorderTableOfContentsRequest;
+import com.project.lms.modules.course.api.dto.*;
 import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.CourseMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
@@ -28,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +45,7 @@ public class CourseService {
     UserRepository userRepository;
     AuthenticationFacade authenticationFacade;
     FileService fileService;
+    LessonService lessonService;
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     @Transactional
@@ -320,6 +319,150 @@ public class CourseService {
         
         log.info("Successfully reordered {} chapter(s) and {} lesson(s) for course {}",
                 chapters.size(), lessons.size(), courseId);
+    }
+
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @Transactional
+    public TableOfContentsResponse createCourseWithContent(CourseWithContentRequest request, MultipartFile thumbnailFile) {
+        
+        log.info("Creating complete course with content: {}", request.getCourse().getTitle());
+
+        // Create the base course using existing createCourse logic
+        CourseResponse courseResponse = createCourse(request.getCourse(), thumbnailFile);
+        log.info("Base course created with ID: {}", courseResponse.getId());
+        
+        // Early return if no chapters provided
+        if (request.getChapters() == null || request.getChapters().isEmpty()) {
+            log.info("No chapters provided, returning course without content");
+            return TableOfContentsResponse.builder()
+                    .courseResponse(courseResponse)
+                    .enrolledCount(0L)
+                    .chapters(List.of())
+                    .build();
+        }
+
+        List<Chapter> chapters = new ArrayList<>();
+        List<CourseWithContentRequest.ChapterWithLessonsRequest> chapterRequests = request.getChapters();
+        
+        // Get course entity once
+        Course course = courseRepository.findById(courseResponse.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        
+        // Pre-calculate chapter order indexes (0, 1, 2, ...)
+        for (int i = 0; i < chapterRequests.size(); i++) {
+            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(i);
+            
+            // Validate chapter title uniqueness
+            if (chapterRepository.existsByTitleAndCourse_Id(chapterReq.getTitle(), course.getId())) {
+                throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
+            }
+
+            Chapter chapter = Chapter.builder()
+                    .title(chapterReq.getTitle())
+                    .course(course)
+                    .orderIndex(i) // Pre-calculated order
+                    .build();
+            chapters.add(chapter);
+        }
+        
+        // Batch save all chapters
+        List<Chapter> savedChapters = chapterRepository.saveAll(chapters);
+        log.info("Batch created {} chapters for course {}", savedChapters.size(), courseResponse.getId());
+        
+        // Batch create all lessons at once
+        List<Lesson> allLessons = new ArrayList<>();
+        int totalLessons = 0;
+        
+        for (int chapterIndex = 0; chapterIndex < savedChapters.size(); chapterIndex++) {
+            Chapter savedChapter = savedChapters.get(chapterIndex);
+            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
+            
+            if (chapterReq.getLessons() != null && !chapterReq.getLessons().isEmpty()) {
+                List<LessonRequest> lessonRequests = chapterReq.getLessons();
+                
+                // Pre-calculate lesson order indexes within this chapter
+                for (int lessonIndex = 0; lessonIndex < lessonRequests.size(); lessonIndex++) {
+                    LessonRequest lessonReq = lessonRequests.get(lessonIndex);
+                    
+                    // Validate lesson title uniqueness within chapter
+                    if (lessonRepository.existsByTitleAndChapter_Id(lessonReq.getTitle(), savedChapter.getId())) {
+                        throw new AppException(ErrorCode.LESSON_TITLE_EXISTED);
+                    }
+                    
+                    // Validate lesson content based on type
+                    lessonService.validateLessonContent(lessonReq, null);
+                    
+                    // Create lesson entity
+                    Lesson lesson = Lesson.builder()
+                            .title(lessonReq.getTitle())
+                            .description(lessonReq.getDescription())
+                            .type(lessonReq.getType())
+                            .duration(lessonReq.getDuration())
+                            .content(lessonReq.getContent())
+                            .videoUrl(lessonReq.getVideoUrl())
+                            .chapter(savedChapter)
+                            .orderIndex(lessonIndex)
+                            .build();
+                    
+                    allLessons.add(lesson);
+                    totalLessons++;
+                }
+            }
+        }
+        
+        // Batch save all lessons
+        List<Lesson> savedLessons = allLessons.isEmpty() ? List.of() : lessonRepository.saveAll(allLessons);
+        log.info("Batch created {} lessons for {} chapters", savedLessons.size(), savedChapters.size());
+        
+        // Build response structure
+        List<TableOfContentsResponse.ChapterTableOfContents> chaptersResponse = new ArrayList<>();
+        int lessonIndexCounter = 0;
+        
+        for (int chapterIndex = 0; chapterIndex < savedChapters.size(); chapterIndex++) {
+            Chapter savedChapter = savedChapters.get(chapterIndex);
+            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
+            
+            List<TableOfContentsResponse.LessonTableOfContents> lessonsResponse = new ArrayList<>();
+            int chapterDuration = 0;
+            
+            // Get lessons for this chapter from savedLessons list
+            if (chapterReq.getLessons() != null && !chapterReq.getLessons().isEmpty()) {
+                for (int i = 0; i < chapterReq.getLessons().size(); i++) {
+                    Lesson savedLesson = savedLessons.get(lessonIndexCounter++);
+                    
+                    lessonsResponse.add(TableOfContentsResponse.LessonTableOfContents.builder()
+                            .id(savedLesson.getId())
+                            .title(savedLesson.getTitle())
+                            .type(savedLesson.getType())
+                            .duration(savedLesson.getDuration())
+                            .orderIndex(savedLesson.getOrderIndex())
+                            .build());
+                    
+                    chapterDuration += savedLesson.getDuration();
+                }
+            }
+            
+            chaptersResponse.add(TableOfContentsResponse.ChapterTableOfContents.builder()
+                    .id(savedChapter.getId())
+                    .title(savedChapter.getTitle())
+                    .orderIndex(savedChapter.getOrderIndex())
+                    .lessons(lessonsResponse)
+                    .lessonCount(lessonsResponse.size())
+                    .totalDuration(chapterDuration)
+                    .build());
+        }
+        
+        // Build final response
+        TableOfContentsResponse response = TableOfContentsResponse.builder()
+                .courseResponse(courseResponse)
+                .enrolledCount(0L) // New course, no enrollments yet
+                .chapters(chaptersResponse)
+                .build();
+        
+        log.info("Successfully created course {} with {} chapters and {} lessons (optimized batch creation)", 
+                courseResponse.getId(), savedChapters.size(), totalLessons);
+        
+        return response;
     }
 
 }
