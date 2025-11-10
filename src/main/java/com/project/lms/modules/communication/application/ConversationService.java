@@ -22,7 +22,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -133,8 +135,6 @@ public class ConversationService {
                             .type(request.getType())
                             .participantsHash(participantsHash)
                             .participants(participantInfos)
-                            .createdDate(Instant.now())
-                            .modifiedDate(Instant.now())
                             .build();
 
                     Conversation savedConversation = conversationRepository.save(newConversation);
@@ -145,9 +145,32 @@ public class ConversationService {
     }
 
     private String generateParticipantsHash(List<Long> sortedParticipantIds) {
-        return sortedParticipantIds.stream()
-                .map(String::valueOf)
+        // Create a string with fixed-width format to prevent collision
+        // e.g., [1, 23] -> "0000000001_0000000023", [12, 3] -> "0000000012_0000000003"
+        String participantString = sortedParticipantIds.stream()
+                .map(id -> String.format("%010d", id)) // Fixed width: 10 digits
                 .collect(Collectors.joining("_"));
+        
+        // Generate SHA-256 hash for secure and collision-resistant identifier
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = digest.digest(participantString.getBytes(StandardCharsets.UTF_8));
+            
+            // Convert to hex string
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hashBytes) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            
+            return hexString.toString();
+        } catch (NoSuchAlgorithmException e) {
+            log.error("SHA-256 algorithm not available", e);
+            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
+        }
     }
 
     private ConversationResponse toConversationResponse(Conversation conversation, Long currentUserId) {

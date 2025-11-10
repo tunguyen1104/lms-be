@@ -14,9 +14,9 @@ import java.util.List;
 public class ConversationRequest implements Serializable {
     
     @NotNull(message = "Conversation type is required")
-    private Conversation.ConversationType type; // DIRECT or GROUP
+    private Conversation.ConversationType type;
 
     @NotNull(message = "Participant IDs are required")
     @Size(min = 1, message = "At least one participant is required")
-    private List<Long> participantIds; // Danh sách ID user muốn chat
+    private List<Long> participantIds;
 }
