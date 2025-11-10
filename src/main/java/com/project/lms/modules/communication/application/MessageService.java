@@ -123,6 +123,34 @@ public class MessageService {
         return messagePage.map(message -> toMessageResponse(message, currentUser.getId()));
     }
 
+    @Transactional
+    public void markMessageAsRead(String messageId) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Marking message as read: {} by user: {}", messageId, currentUser.getId());
+
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
+
+        // Validate user is participant of the conversation
+        conversationRepository.findById(message.getConversationId())
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
+                .getParticipants()
+                .stream()
+                .filter(p -> currentUser.getId().equals(p.getUserId()))
+                .findAny()
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+
+        // Only update if not already read and user is not the sender
+        if (!message.getStatus().equals(Message.MessageStatus.READ)
+                && !currentUser.getId().equals(message.getSender().getUserId())) {
+            message.setStatus(Message.MessageStatus.READ);
+            messageRepository.save(message);
+            log.info("Message marked as read: {}", messageId);
+        } else {
+            log.info("Message already read or user is sender: {}", messageId);
+        }
+    }
+
     private MessageResponse toMessageResponse(Message message, Long currentUserId) {
         return MessageResponse.builder()
                 .id(message.getId())

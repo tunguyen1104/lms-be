@@ -92,4 +92,23 @@ public class MessageController {
                         .build()
         );
     }
+
+    @Operation(
+            summary = "Mark message as read",
+            description = "Mark a specific message as read. User must be a participant of the conversation and not the sender."
+    )
+    @PutMapping("/{messageId}/read")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> markMessageAsRead(@PathVariable String messageId) {
+        log.info("Request to mark message as read: {}", messageId);
+
+        messageService.markMessageAsRead(messageId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .message("Message marked as read")
+                        .build()
+        );
+    }
 }
