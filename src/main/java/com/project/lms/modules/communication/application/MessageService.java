@@ -1,0 +1,76 @@
+package com.project.lms.modules.communication.application;
+
+import com.project.lms.modules.communication.api.dto.MessageRequest;
+import com.project.lms.modules.communication.api.dto.MessageResponse;
+import com.project.lms.modules.communication.domain.ConversationRepository;
+import com.project.lms.modules.communication.domain.Message;
+import com.project.lms.modules.communication.domain.MessageRepository;
+import com.project.lms.modules.communication.domain.ParticipantInfo;
+import com.project.lms.modules.user.domain.User;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.exceptions.AppException;
+import com.project.lms.shared.utils.AuthenticationFacade;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+
+@Log4j2
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class MessageService {
+    
+    AuthenticationFacade authenticationFacade;
+    ConversationRepository conversationRepository;
+    MessageRepository messageRepository;
+
+    @Transactional
+    public MessageResponse createMessage(MessageRequest request) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Creating message for conversation: {} by user: {}", 
+                request.getConversationId(), currentUser.getId());
+
+        conversationRepository.findById(request.getConversationId())
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
+                .getParticipants()
+                .stream()
+                .filter(p -> currentUser.getId().equals(p.getUserId()))
+                .findAny()
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+
+        Message message = Message.builder()
+                .conversationId(request.getConversationId())
+                .message(request.getMessage())
+                .sender(ParticipantInfo.builder()
+                        .userId(currentUser.getId())
+                        .username(currentUser.getUsername())
+                        .fullName(currentUser.getFullName())
+                        .avatarUrl(currentUser.getAvatarUrl())
+                        .build())
+                .createdDate(Instant.now())
+                .status(Message.MessageStatus.SENT)
+                .build();
+
+        message = messageRepository.save(message);
+        log.info("Message created successfully: {}", message.getId());
+
+        return toMessageResponse(message, currentUser.getId());
+    }
+
+    private MessageResponse toMessageResponse(Message message, Long currentUserId) {
+        return MessageResponse.builder()
+                .id(message.getId())
+                .conversationId(message.getConversationId())
+                .message(message.getMessage())
+                .sender(message.getSender())
+                .createdDate(message.getCreatedDate())
+                .status(message.getStatus())
+                .me(currentUserId.equals(message.getSender().getUserId()))
+                .build();
+    }
+}

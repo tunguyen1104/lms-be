@@ -1,0 +1,48 @@
+package com.project.lms.modules.communication.api;
+
+import com.project.lms.modules.communication.api.dto.MessageRequest;
+import com.project.lms.modules.communication.application.MessageService;
+import com.project.lms.shared.api.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/messages")
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@Log4j2
+@Tag(name = "Message Management", description = "APIs for managing messages in conversations")
+@SecurityRequirement(name = "Bearer Authentication")
+public class MessageController {
+    
+    MessageService messageService;
+
+    @Operation(
+            summary = "Send message",
+            description = "Send a new message to a conversation. User must be a participant of the conversation."
+    )
+    @PostMapping
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> createMessage(@Valid @RequestBody MessageRequest request) {
+        log.info("Request to create message for conversation: {}", request.getConversationId());
+
+        var messageResponse = messageService.createMessage(request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(messageResponse)
+                        .message("Message sent successfully")
+                        .build()
+        );
+    }
+}
