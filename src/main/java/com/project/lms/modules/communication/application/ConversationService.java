@@ -20,7 +20,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -40,7 +39,6 @@ public class ConversationService {
     AuthenticationFacade authenticationFacade;
     ConversationMapper conversationMapper;
 
-    @Transactional(readOnly = true)
     public Page<ConversationResponse> getMyConversations(int pageNumber, int pageSize) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Fetching conversations for user: {} - page: {}, size: {}", 
@@ -56,7 +54,6 @@ public class ConversationService {
                 toConversationResponse(conversation, currentUser.getId()));
     }
 
-    @Transactional(readOnly = true)
     public Page<ConversationResponse> searchConversations(String keyword, int pageNumber, int pageSize) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Searching conversations for user: {} - keyword: {}, page: {}, size: {}", 
@@ -81,7 +78,6 @@ public class ConversationService {
                 toConversationResponse(conversation, currentUser.getId()));
     }
 
-    @Transactional
     public ConversationResponse createConversation(ConversationRequest request) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Creating conversation - type: {}, currentUser: {}, participants: {}",

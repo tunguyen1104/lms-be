@@ -99,6 +99,10 @@ public enum ErrorCode {
     QUESTION_NOT_IN_QUIZ(10019, "Question does not belong to this quiz", HttpStatus.BAD_REQUEST),
     FILE_IMPORT_NOT_VALID(10020, "Only Excel files (.xlsx, .xls) are allowed", HttpStatus.BAD_REQUEST),
 
+    // Communication errors:
+    CONVERSATION_NOT_FOUND(11001, "Conversation Not Found", HttpStatus.NOT_FOUND),
+    MESSAGE_NOT_FOUND(11002, "Message Not Found", HttpStatus.NOT_FOUND),
+
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),
     ;
