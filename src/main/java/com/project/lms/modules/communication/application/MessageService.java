@@ -39,13 +39,7 @@ public class MessageService {
         log.info("Fetching messages for conversation: {} by user: {} - page: {}, size: {}",
                 conversationId, currentUser.getId(), pageNumber, pageSize);
 
-        conversationRepository.findById(conversationId)
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
-                .getParticipants()
-                .stream()
-                .filter(p -> currentUser.getId().equals(p.getUserId()))
-                .findAny()
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+        validateUserInConversation(conversationId, currentUser.getId());
 
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize,
                 Sort.by("createdDate").descending());
@@ -63,13 +57,7 @@ public class MessageService {
         log.info("Creating message for conversation: {} by user: {}", 
                 request.getConversationId(), currentUser.getId());
 
-        conversationRepository.findById(request.getConversationId())
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
-                .getParticipants()
-                .stream()
-                .filter(p -> currentUser.getId().equals(p.getUserId()))
-                .findAny()
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+        validateUserInConversation(request.getConversationId(), currentUser.getId());
 
         Message message = Message.builder()
                 .conversationId(request.getConversationId())
@@ -96,14 +84,7 @@ public class MessageService {
         log.info("Searching messages in conversation: {} with keyword: '{}' by user: {} - page: {}, size: {}",
                 conversationId, keyword, currentUser.getId(), pageNumber, pageSize);
 
-        // Validate user is participant
-        conversationRepository.findById(conversationId)
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
-                .getParticipants()
-                .stream()
-                .filter(p -> currentUser.getId().equals(p.getUserId()))
-                .findAny()
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+        validateUserInConversation(conversationId, currentUser.getId());
 
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize,
                 Sort.by("createdDate").descending());
@@ -131,14 +112,7 @@ public class MessageService {
         Message message = messageRepository.findById(messageId)
                 .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
 
-        // Validate user is participant of the conversation
-        conversationRepository.findById(message.getConversationId())
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
-                .getParticipants()
-                .stream()
-                .filter(p -> currentUser.getId().equals(p.getUserId()))
-                .findAny()
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+        validateUserInConversation(message.getConversationId(), currentUser.getId());
 
         // Only update if not already read and user is not the sender
         if (!message.getStatus().equals(Message.MessageStatus.READ)
@@ -149,6 +123,25 @@ public class MessageService {
         } else {
             log.info("Message already read or user is sender: {}", messageId);
         }
+    }
+
+    /**
+     * Validates that the user is a participant of the specified conversation.
+     * Throws AppException with CONVERSATION_NOT_FOUND if conversation doesn't exist
+     * or user is not a participant.
+     *
+     * @param conversationId The ID of the conversation to validate
+     * @param userId The ID of the user to check
+     * @throws AppException if conversation not found or user is not a participant
+     */
+    private void validateUserInConversation(String conversationId, Long userId) {
+        conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
+                .getParticipants()
+                .stream()
+                .filter(p -> userId.equals(p.getUserId()))
+                .findAny()
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
     }
 
     private MessageResponse toMessageResponse(Message message, Long currentUserId) {
