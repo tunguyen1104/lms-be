@@ -1,14 +1,9 @@
 package com.project.lms.modules.course.application;
 
-import com.project.lms.modules.course.api.dto.ChapterRequest;
-import com.project.lms.modules.course.api.dto.ChapterResponse;
-import com.project.lms.modules.course.api.dto.DeleteChapterRequest;
-import com.project.lms.modules.course.domain.Chapter;
-import com.project.lms.modules.course.domain.ChapterRepository;
-import com.project.lms.modules.course.domain.Course;
-import com.project.lms.modules.course.domain.CourseRepository;
-import com.project.lms.modules.course.domain.LessonRepository;
+import com.project.lms.modules.course.api.dto.*;
+import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.ChapterMapper;
+import com.project.lms.modules.course.mapper.LessonMapper;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
 import lombok.AccessLevel;
@@ -18,6 +13,8 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -30,6 +27,7 @@ public class ChapterService {
     CourseRepository courseRepository;
     LessonRepository lessonRepository;
     ChapterMapper chapterMapper;
+    LessonMapper lessonMapper;
 
     public ChapterResponse createChapter(ChapterRequest chapterRequest) {
         log.info("Creating new chapter: {}", chapterRequest.getTitle());
@@ -50,6 +48,44 @@ public class ChapterService {
         
         log.info("Chapter created successfully with ID: {}", savedChapter.getId());
         return chapterMapper.toChapterResponse(savedChapter);
+    }
+
+    @Transactional
+    public List<ChapterWithLessonsResponse> createChaptersWithLessons(
+            Long courseId,
+            List<ChapterWithLessonsRequest> chapterWithLessonRequests
+    ) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        List<Chapter> chapters = chapterWithLessonRequests.stream()
+                .map(req -> {
+                    log.info("Creating chapter with lessons: {}", req.getTitle());
+
+                    Chapter chapter = new Chapter();
+                    chapter.setTitle(req.getTitle());
+                    chapter.setCourse(course);
+
+                    List<Lesson> lessons = req.getLessons().stream()
+                            .map(lessonReq -> {
+                                Lesson lesson = lessonMapper.toEntity(lessonReq);
+                                lesson.setChapter(chapter);
+                                return lesson;
+                            })
+                            .toList();
+
+                    chapter.setLessons(lessons);
+                    return chapter;
+                })
+                .toList();
+
+        List<Chapter> savedChapters = chapterRepository.saveAll(chapters);
+
+        log.info("{} chapters created successfully for course {}", savedChapters.size(), courseId);
+
+        return savedChapters.stream()
+                .map(chapterMapper::toChapterWithLessonsResponse)
+                .toList();
     }
 
     public ChapterResponse updateChapter(Long chapterId, ChapterRequest chapterRequest) {

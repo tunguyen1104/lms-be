@@ -89,7 +89,7 @@ public class CourseController {
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateCourse(
             @PathVariable @NotNull Long id,
-            @Valid @RequestBody CourseUpdateRequest request,
+            @Valid @RequestPart("request") CourseUpdateRequest request,
             @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail) {
         log.info("Request to update course {}: {}", id, request.getTitle());
 

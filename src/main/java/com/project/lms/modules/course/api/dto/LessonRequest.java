@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.io.Serializable;
+import java.util.List;
 
 @Getter
 @Setter
@@ -29,4 +30,6 @@ public class LessonRequest implements Serializable {
 
     @Size(max = 500, message = "Video URL cannot exceed 500 characters")
     private String videoUrl;
+
+    private List<String> lessonMaterials;
 }
