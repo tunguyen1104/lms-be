@@ -1,10 +1,12 @@
 package com.project.lms.modules.communication.api;
 
+import com.project.lms.modules.communication.api.dto.ConversationRequest;
 import com.project.lms.modules.communication.application.ConversationService;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -23,6 +25,26 @@ import org.springframework.web.bind.annotation.*;
 public class ConversationController {
     
     ConversationService conversationService;
+
+    @Operation(
+            summary = "Create new conversation",
+            description = "Create a new conversation (DIRECT or GROUP). For DIRECT conversation, provide only one participant ID."
+    )
+    @PostMapping
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> createConversation(@Valid @RequestBody ConversationRequest request) {
+        log.info("Request to create conversation: type={}", request.getType());
+
+        var conversationResponse = conversationService.createConversation(request);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(conversationResponse)
+                        .message("Conversation created successfully")
+                        .build()
+        );
+    }
 
     @Operation(
             summary = "Get my conversations",

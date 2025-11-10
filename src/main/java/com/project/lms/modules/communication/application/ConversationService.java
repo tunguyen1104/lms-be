@@ -1,10 +1,15 @@
 package com.project.lms.modules.communication.application;
 
+import com.project.lms.modules.communication.api.dto.ConversationRequest;
 import com.project.lms.modules.communication.api.dto.ConversationResponse;
 import com.project.lms.modules.communication.domain.Conversation;
 import com.project.lms.modules.communication.domain.ConversationRepository;
+import com.project.lms.modules.communication.domain.ParticipantInfo;
 import com.project.lms.modules.communication.mapper.ConversationMapper;
 import com.project.lms.modules.user.domain.User;
+import com.project.lms.modules.user.domain.UserRepository;
+import com.project.lms.shared.constants.ErrorCode;
+import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.utils.AuthenticationFacade;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +22,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Log4j2
 @Service
@@ -25,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ConversationService {
     
     ConversationRepository conversationRepository;
+    UserRepository userRepository;
     AuthenticationFacade authenticationFacade;
     ConversationMapper conversationMapper;
 
@@ -42,6 +52,77 @@ public class ConversationService {
         
         return conversationPage.map(conversation -> 
                 toConversationResponse(conversation, currentUser.getId()));
+    }
+
+    @Transactional
+    public ConversationResponse createConversation(ConversationRequest request) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Creating conversation - type: {}, currentUser: {}, participants: {}",
+                request.getType(), currentUser.getId(), request.getParticipantIds());
+
+        // Validate conversation type
+        if (request.getType() == Conversation.ConversationType.DIRECT && request.getParticipantIds().size() != 1) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        // Build participant list including current user
+        List<Long> allParticipantIds = new ArrayList<>();
+        allParticipantIds.add(currentUser.getId());
+        allParticipantIds.addAll(request.getParticipantIds());
+
+        // Remove duplicates and sort for consistent hash
+        List<Long> sortedParticipantIds = allParticipantIds.stream()
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+
+        // Generate hash for duplicate detection
+        String participantsHash = generateParticipantsHash(sortedParticipantIds);
+
+        // Check if conversation already exists
+        return conversationRepository.findByParticipantsHash(participantsHash)
+                .map(existingConversation -> {
+                    log.info("Conversation already exists: {}", existingConversation.getId());
+                    return toConversationResponse(existingConversation, currentUser.getId());
+                })
+                .orElseGet(() -> {
+                    // Fetch all participant user info
+                    List<User> users = userRepository.findAllById(sortedParticipantIds);
+
+                    if (users.size() != sortedParticipantIds.size()) {
+                        throw new AppException(ErrorCode.USER_NOT_FOUND);
+                    }
+
+                    // Build participant info list
+                    List<ParticipantInfo> participantInfos = users.stream()
+                            .map(user -> ParticipantInfo.builder()
+                                    .userId(user.getId())
+                                    .username(user.getEmail())
+                                    .fullName(user.getFullName())
+                                    .avatarUrl(user.getAvatarUrl())
+                                    .build())
+                            .collect(Collectors.toList());
+
+                    // Create new conversation
+                    Conversation newConversation = Conversation.builder()
+                            .type(request.getType())
+                            .participantsHash(participantsHash)
+                            .participants(participantInfos)
+                            .createdDate(Instant.now())
+                            .modifiedDate(Instant.now())
+                            .build();
+
+                    Conversation savedConversation = conversationRepository.save(newConversation);
+                    log.info("Created new conversation: {}", savedConversation.getId());
+
+                    return toConversationResponse(savedConversation, currentUser.getId());
+                });
+    }
+
+    private String generateParticipantsHash(List<Long> sortedParticipantIds) {
+        return sortedParticipantIds.stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining("_"));
     }
 
     private ConversationResponse toConversationResponse(Conversation conversation, Long currentUserId) {
