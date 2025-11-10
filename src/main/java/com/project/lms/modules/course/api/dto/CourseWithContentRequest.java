@@ -18,16 +18,4 @@ public class CourseWithContentRequest implements Serializable {
 
     @Valid
     private List<ChapterWithLessonsRequest> chapters;
-
-    @Getter
-    @Setter
-    public static class ChapterWithLessonsRequest implements Serializable {
-        
-        @NotBlank(message = "Chapter title is required")
-        @Size(min = 3, max = 200, message = "Chapter title must be between 3 and 200 characters")
-        private String title;
-
-        @Valid
-        private List<LessonRequest> lessons;
-    }
 }

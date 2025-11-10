@@ -2,6 +2,7 @@ package com.project.lms.modules.course.mapper;
 
 import com.project.lms.modules.course.api.dto.ChapterRequest;
 import com.project.lms.modules.course.api.dto.ChapterResponse;
+import com.project.lms.modules.course.api.dto.ChapterWithLessonsResponse;
 import com.project.lms.modules.course.domain.Chapter;
 import org.mapstruct.*;
 
@@ -13,4 +14,6 @@ public interface ChapterMapper {
     Chapter toEntity(ChapterRequest chapterRequest);
 
     ChapterResponse toChapterResponse(Chapter chapter);
+
+    ChapterWithLessonsResponse toChapterWithLessonsResponse(Chapter chapter);
 }
