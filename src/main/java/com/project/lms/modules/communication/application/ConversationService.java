@@ -54,6 +54,31 @@ public class ConversationService {
                 toConversationResponse(conversation, currentUser.getId()));
     }
 
+    @Transactional(readOnly = true)
+    public Page<ConversationResponse> searchConversations(String keyword, int pageNumber, int pageSize) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Searching conversations for user: {} - keyword: {}, page: {}, size: {}", 
+                currentUser.getId(), keyword, pageNumber, pageSize);
+        
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, 
+                Sort.by("modifiedDate").descending());
+        
+        Page<Conversation> conversationPage;
+        
+        if (keyword == null || keyword.trim().isEmpty()) {
+            // If no keyword, return all conversations
+            conversationPage = conversationRepository
+                    .findAllByParticipantIdsContains(currentUser.getId(), pageable);
+        } else {
+            // Search by participant name
+            conversationPage = conversationRepository
+                    .searchByParticipantName(currentUser.getId(), keyword.trim(), pageable);
+        }
+        
+        return conversationPage.map(conversation -> 
+                toConversationResponse(conversation, currentUser.getId()));
+    }
+
     @Transactional
     public ConversationResponse createConversation(ConversationRequest request) {
         User currentUser = authenticationFacade.getAuthenticatedUser();

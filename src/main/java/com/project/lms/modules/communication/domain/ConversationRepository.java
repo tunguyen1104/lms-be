@@ -12,4 +12,7 @@ public interface ConversationRepository extends MongoRepository<Conversation, St
 
     @Query("{'participants.userId' : ?0}")
     Page<Conversation> findAllByParticipantIdsContains(Long userId, Pageable pageable);
+
+    @Query("{'participants.userId' : ?0, 'participants.fullName' : {$regex : ?1, $options: 'i'}}")
+    Page<Conversation> searchByParticipantName(Long userId, String keyword, Pageable pageable);
 }

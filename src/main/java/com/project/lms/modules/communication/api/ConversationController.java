@@ -66,4 +66,24 @@ public class ConversationController {
                         .build()
         );
     }
+
+    @Operation(summary = "Search conversations", description = "Search conversations by participant name with pagination")
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> searchConversations(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1", required = false) int pageNumber,
+            @RequestParam(defaultValue = "20", required = false) int pageSize) {
+        log.info("Request to search conversations - keyword: {}, page: {}, size: {}", 
+                keyword, pageNumber, pageSize);
+        
+        var conversations = conversationService.searchConversations(keyword, pageNumber, pageSize);
+        
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(conversations)
+                        .build()
+        );
+    }
 }
