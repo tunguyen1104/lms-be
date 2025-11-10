@@ -14,6 +14,10 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +32,30 @@ public class MessageService {
     AuthenticationFacade authenticationFacade;
     ConversationRepository conversationRepository;
     MessageRepository messageRepository;
+
+    @Transactional(readOnly = true)
+    public Page<MessageResponse> getMessages(String conversationId, int pageNumber, int pageSize) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Fetching messages for conversation: {} by user: {} - page: {}, size: {}",
+                conversationId, currentUser.getId(), pageNumber, pageSize);
+
+        conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
+                .getParticipants()
+                .stream()
+                .filter(p -> currentUser.getId().equals(p.getUserId()))
+                .findAny()
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize,
+                Sort.by("createdDate").descending());
+
+        Page<Message> messagePage = messageRepository.findAllByConversationId(conversationId, pageable);
+        log.info("Found {} messages in conversation: {} (page {}/{})",
+                messagePage.getNumberOfElements(), conversationId, pageNumber, messagePage.getTotalPages());
+
+        return messagePage.map(message -> toMessageResponse(message, currentUser.getId()));
+    }
 
     @Transactional
     public MessageResponse createMessage(MessageRequest request) {

@@ -27,6 +27,29 @@ public class MessageController {
     MessageService messageService;
 
     @Operation(
+            summary = "Get messages in conversation",
+            description = "Retrieve messages in a specific conversation with pagination. User must be a participant of the conversation."
+    )
+    @GetMapping
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> getMessages(
+            @RequestParam String conversationId,
+            @RequestParam(defaultValue = "1", required = false) int pageNumber,
+            @RequestParam(defaultValue = "20", required = false) int pageSize) {
+        log.info("Request to get messages for conversation: {} - page: {}, size: {}",
+                conversationId, pageNumber, pageSize);
+
+        var messages = messageService.getMessages(conversationId, pageNumber, pageSize);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(messages)
+                        .build()
+        );
+    }
+
+    @Operation(
             summary = "Send message",
             description = "Send a new message to a conversation. User must be a participant of the conversation."
     )
