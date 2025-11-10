@@ -26,6 +26,9 @@ public class Conversation {
     @Indexed(unique = true)
     private String participantsHash;
 
+    @Indexed
+    private List<Long> participantIds;
+
     private List<ParticipantInfo> participants;
 
     @CreatedDate

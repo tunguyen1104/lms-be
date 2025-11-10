@@ -130,6 +130,7 @@ public class ConversationService {
                     Conversation newConversation = Conversation.builder()
                             .type(request.getType())
                             .participantsHash(participantsHash)
+                            .participantIds(sortedParticipantIds)
                             .participants(participantInfos)
                             .build();
 
