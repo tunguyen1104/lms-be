@@ -68,4 +68,28 @@ public class MessageController {
                         .build()
         );
     }
+
+    @Operation(
+            summary = "Search messages",
+            description = "Search messages in a conversation by keyword with pagination. User must be a participant of the conversation."
+    )
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> searchMessages(
+            @RequestParam String conversationId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1", required = false) int pageNumber,
+            @RequestParam(defaultValue = "20", required = false) int pageSize) {
+        log.info("Request to search messages in conversation: {} with keyword: '{}' - page: {}, size: {}",
+                conversationId, keyword, pageNumber, pageSize);
+
+        var messages = messageService.searchMessages(conversationId, keyword, pageNumber, pageSize);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(messages)
+                        .build()
+        );
+    }
 }

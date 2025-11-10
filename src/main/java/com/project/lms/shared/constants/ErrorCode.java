@@ -101,6 +101,7 @@ public enum ErrorCode {
 
     // Communication errors:
     CONVERSATION_NOT_FOUND(11001, "Conversation Not Found", HttpStatus.NOT_FOUND),
+    MESSAGE_NOT_FOUND(11002, "Message Not Found", HttpStatus.NOT_FOUND),
 
     // Unexpected error:
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized Exception", HttpStatus.BAD_REQUEST),

@@ -90,6 +90,39 @@ public class MessageService {
         return toMessageResponse(message, currentUser.getId());
     }
 
+    @Transactional(readOnly = true)
+    public Page<MessageResponse> searchMessages(String conversationId, String keyword, int pageNumber, int pageSize) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Searching messages in conversation: {} with keyword: '{}' by user: {} - page: {}, size: {}",
+                conversationId, keyword, currentUser.getId(), pageNumber, pageSize);
+
+        // Validate user is participant
+        conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
+                .getParticipants()
+                .stream()
+                .filter(p -> currentUser.getId().equals(p.getUserId()))
+                .findAny()
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize,
+                Sort.by("createdDate").descending());
+
+        Page<Message> messagePage;
+        if (keyword == null || keyword.trim().isEmpty()) {
+            // If no keyword, return all messages
+            messagePage = messageRepository.findAllByConversationId(conversationId, pageable);
+        } else {
+            // Search by keyword
+            messagePage = messageRepository.searchByConversationIdAndKeyword(conversationId, keyword, pageable);
+        }
+
+        log.info("Found {} messages matching search in conversation: {}", 
+                messagePage.getNumberOfElements(), conversationId);
+
+        return messagePage.map(message -> toMessageResponse(message, currentUser.getId()));
+    }
+
     private MessageResponse toMessageResponse(Message message, Long currentUserId) {
         return MessageResponse.builder()
                 .id(message.getId())
