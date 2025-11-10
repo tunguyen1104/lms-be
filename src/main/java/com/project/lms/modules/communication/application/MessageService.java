@@ -19,7 +19,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -33,7 +32,6 @@ public class MessageService {
     ConversationRepository conversationRepository;
     MessageRepository messageRepository;
 
-    @Transactional(readOnly = true)
     public Page<MessageResponse> getMessages(String conversationId, int pageNumber, int pageSize) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Fetching messages for conversation: {} by user: {} - page: {}, size: {}",
@@ -51,7 +49,6 @@ public class MessageService {
         return messagePage.map(message -> toMessageResponse(message, currentUser.getId()));
     }
 
-    @Transactional
     public MessageResponse createMessage(MessageRequest request) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Creating message for conversation: {} by user: {}", 
@@ -78,7 +75,6 @@ public class MessageService {
         return toMessageResponse(message, currentUser.getId());
     }
 
-    @Transactional(readOnly = true)
     public Page<MessageResponse> searchMessages(String conversationId, String keyword, int pageNumber, int pageSize) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Searching messages in conversation: {} with keyword: '{}' by user: {} - page: {}, size: {}",
@@ -104,7 +100,6 @@ public class MessageService {
         return messagePage.map(message -> toMessageResponse(message, currentUser.getId()));
     }
 
-    @Transactional
     public void markMessageAsRead(String messageId) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Marking message as read: {} by user: {}", messageId, currentUser.getId());
