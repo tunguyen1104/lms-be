@@ -58,7 +58,7 @@ public class ApplicationProperties {
     @Getter
     @Setter
     public static class Cors {
-        private String allowedOrigins = "http://localhost:3000,http://localhost:8080";
+        private String allowedOrigins = "http://localhost:3000,http://localhost:8081";
         private String allowedMethods = "GET,POST,PUT,DELETE,OPTIONS";
         private String allowedHeaders = "Authorization,Content-Type,X-Requested-With";
         private boolean allowCredentials = true;
