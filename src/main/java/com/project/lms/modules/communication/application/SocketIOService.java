@@ -61,7 +61,7 @@ public class SocketIOService {
                     .ipAddress(client.getRemoteAddress().toString())
                     .userAgent(client.getHandshakeData().getHttpHeaders().get("User-Agent"))
                     .createdAt(Instant.now())
-                    .lastActivityAt(Instant.now())
+                    .connectedAt(Instant.now())
                     .status(SocketSession.SessionStatus.ACTIVE)
                     .build();
 

@@ -33,7 +33,7 @@ public class SocketSession implements Serializable {
     private String ipAddress;
     private String userAgent;
     private Instant createdAt;
-    private Instant lastActivityAt;
+    private Instant connectedAt;
     private String deviceId;
     private String metadata;
 
