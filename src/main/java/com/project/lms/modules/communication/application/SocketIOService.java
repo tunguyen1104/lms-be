@@ -2,7 +2,10 @@ package com.project.lms.modules.communication.application;
 
 import com.corundumstudio.socketio.SocketIOClient;
 import com.corundumstudio.socketio.SocketIOServer;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.lms.modules.auth.infrastructure.JwtTokenUtils;
+import com.project.lms.modules.communication.api.dto.MessageResponse;
 import com.project.lms.modules.communication.domain.SocketSession;
 import com.project.lms.modules.communication.domain.SocketSessionRepository;
 import com.project.lms.shared.enums.TokenType;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Service;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -23,6 +27,7 @@ public class SocketIOService {
     private final SocketIOServer socketIOServer;
     private final SocketSessionRepository socketSessionRepository;
     private final JwtTokenUtils jwtTokenUtils;
+    private final ObjectMapper objectMapper;
 
     @PostConstruct
     public void init() {
@@ -94,4 +99,87 @@ public class SocketIOService {
         log.info("🔌 Client disconnected - SessionId: {}", sessionId);
     }
 
+    public void broadcastNewMessage(String conversationId, List<Long> participantIds, MessageResponse messageResponse) {
+        if (participantIds == null || participantIds.isEmpty()) {
+            log.warn("⚠️ No participants to broadcast message to - ConversationId: {}", conversationId);
+            return;
+        }
+
+        log.info("📤 Broadcasting new message - ConversationId: {}, MessageId: {}, Sender: {}, Participants: {} users",
+                conversationId, messageResponse.getId(), messageResponse.getSender().getUserId(), participantIds.size());
+
+        // Broadcast to each participant's personal room with personalized message
+        broadcastViaUserRooms(participantIds, messageResponse);
+
+        log.info("📊 Broadcast complete - ConversationId: {}, MessageId: {}, Sent to {} users",
+                conversationId, messageResponse.getId(), participantIds.size());
+    }
+
+    private void broadcastViaUserRooms(List<Long> participantIds, MessageResponse baseMessage) {
+        Long senderId = baseMessage.getSender().getUserId();
+
+        for (Long participantId : participantIds) {
+            try {
+                MessageResponse personalizedMessage = MessageResponse.builder()
+                        .id(baseMessage.getId())
+                        .conversationId(baseMessage.getConversationId())
+                        .message(baseMessage.getMessage())
+                        .sender(baseMessage.getSender())
+                        .status(baseMessage.getStatus())
+                        .createdDate(baseMessage.getCreatedDate())
+                        .me(participantId.equals(senderId))
+                        .build();
+
+                String messageJson = objectMapper.writeValueAsString(personalizedMessage);
+
+                String userRoom = "user:" + participantId;
+                socketIOServer.getRoomOperations(userRoom).sendEvent("new_message", messageJson);
+
+                log.debug("✅ Message broadcasted to room: {} (UserId: {}, me: {})",
+                        userRoom, participantId, personalizedMessage.isMe());
+            } catch (JsonProcessingException e) {
+                log.error("❌ Failed to serialize message for UserId {}: {}", participantId, e.getMessage());
+                throw new RuntimeException("Failed to serialize message", e);
+            } catch (Exception e) {
+                log.error("❌ Failed to broadcast to UserId {}: {}", participantId, e.getMessage());
+            }
+        }
+    }
+
+    public void notifyMessageRead(Long senderId, String messageId, Long readBy) {
+        if (senderId == null || messageId == null || readBy == null) {
+            log.warn("⚠️ Invalid parameters for notifyMessageRead - senderId: {}, messageId: {}, readBy: {}",
+                    senderId, messageId, readBy);
+            return;
+        }
+
+        Map<String, Object> readStatus = Map.of(
+            "messageId", messageId,
+            "readBy", readBy,
+            "readAt", Instant.now().toString(),
+            "status", "READ"
+        );
+
+        try {
+            String userRoom = "user:" + senderId;
+            socketIOServer.getRoomOperations(userRoom).sendEvent("message_read", readStatus);
+
+            log.debug("✅ Read status sent to room: {} (MessageId: {}, ReadBy: UserId: {})",
+                    userRoom, messageId, readBy);
+        } catch (Exception e) {
+            log.error("❌ Failed to send read status to UserId {} for message {}: {}",
+                    senderId, messageId, e.getMessage());
+        }
+    }
+
+    public boolean isUserOnline(Long userId) {
+        if (userId == null) {
+            log.warn("⚠️ Cannot check online status for null userId");
+            return false;
+        }
+
+        boolean isOnline = socketSessionRepository.existsByUserIdAndStatus(userId, SocketSession.SessionStatus.ACTIVE);
+        log.trace("🔍 User {} online status: {}", userId, isOnline);
+        return isOnline;
+    }
 }
