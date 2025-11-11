@@ -44,7 +44,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
       MONGO_INITDB_DATABASE: ${MONGO_DB_NAME}
     volumes:
-      - ./mongo-data:/data/db
+      - ./mongo_data:/data/db
     networks:
       - lms-network
 
