@@ -339,4 +339,30 @@ public class AuthenticationService {
     public UserResponse getCurrentUser() {
         return userService.getProfile();
     }
+
+    public void validateAccessToken(String token) {
+        String email = jwtTokenUtils.extractEmail(token, TokenType.ACCESS_TOKEN);
+        User user = userService.loadUserByUsername(email);
+        
+        if (!user.isEnabled()) {
+            log.warn("❌ Token validation failed: Account disabled, userId={}, email={}", 
+                    user.getId(), email);
+            throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        
+        try {
+            if (!jwtTokenUtils.validateToken(token, user, TokenType.ACCESS_TOKEN)) {
+                log.warn("❌ Token validation failed: Token does not belong to user, userId={}", 
+                        user.getId());
+                throw new AppException(ErrorCode.TOKEN_INVALID);
+            }
+            log.debug("✅ Token validated successfully");
+            
+        } catch (AppException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("❌ Error validating token: {}", e.getMessage(), e);
+            throw new AppException(ErrorCode.TOKEN_INVALID);
+        }
+    }
 }
