@@ -2,6 +2,7 @@ package com.project.lms.modules.communication.application;
 
 import com.project.lms.modules.communication.api.dto.MessageRequest;
 import com.project.lms.modules.communication.api.dto.MessageResponse;
+import com.project.lms.modules.communication.domain.Conversation;
 import com.project.lms.modules.communication.domain.ConversationRepository;
 import com.project.lms.modules.communication.domain.Message;
 import com.project.lms.modules.communication.domain.MessageRepository;
@@ -31,6 +32,7 @@ public class MessageService {
     AuthenticationFacade authenticationFacade;
     ConversationRepository conversationRepository;
     MessageRepository messageRepository;
+    SocketIOService socketIOService;
 
     public Page<MessageResponse> getMessages(String conversationId, int pageNumber, int pageSize) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
@@ -54,7 +56,7 @@ public class MessageService {
         log.info("Creating message for conversation: {} by user: {}", 
                 request.getConversationId(), currentUser.getId());
 
-        validateUserInConversation(request.getConversationId(), currentUser.getId());
+        Conversation conversation = validateUserInConversation(request.getConversationId(), currentUser.getId());
 
         Message message = Message.builder()
                 .conversationId(request.getConversationId())
@@ -72,7 +74,16 @@ public class MessageService {
         message = messageRepository.save(message);
         log.info("Message created successfully: {}", message.getId());
 
-        return toMessageResponse(message, currentUser.getId());
+        // Broadcast new message to all participants via WebSocket
+        MessageResponse response = toMessageResponse(message, currentUser.getId());
+        socketIOService.broadcastNewMessage(
+                conversation.getId(),
+                conversation.getParticipantIds(),
+                response
+        );
+        log.info("📤 Broadcasted message to {} participants", conversation.getParticipantIds().size());
+
+        return response;
     }
 
     public Page<MessageResponse> searchMessages(String conversationId, String keyword, int pageNumber, int pageSize) {
@@ -115,6 +126,16 @@ public class MessageService {
             message.setStatus(Message.MessageStatus.READ);
             messageRepository.save(message);
             log.info("Message marked as read: {}", messageId);
+
+            // Notify sender that message was read via WebSocket
+            socketIOService.notifyMessageRead(
+                    message.getSender().getUserId(),
+                    messageId,
+                    currentUser.getId()
+            );
+            
+            log.info("📬 Notified sender {} that message {} was read by user {}", 
+                    message.getSender().getUserId(), messageId, currentUser.getId());
         } else {
             log.info("Message already read or user is sender: {}", messageId);
         }
@@ -129,14 +150,16 @@ public class MessageService {
      * @param userId The ID of the user to check
      * @throws AppException if conversation not found or user is not a participant
      */
-    private void validateUserInConversation(String conversationId, Long userId) {
-        conversationRepository.findById(conversationId)
-                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND))
-                .getParticipants()
+    private Conversation validateUserInConversation(String conversationId, Long userId) {
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+
+        conversation.getParticipants()
                 .stream()
                 .filter(p -> userId.equals(p.getUserId()))
                 .findAny()
                 .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+        return conversation;
     }
 
     private MessageResponse toMessageResponse(Message message, Long currentUserId) {

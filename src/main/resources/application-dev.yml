@@ -13,6 +13,11 @@ spring:
       validation-timeout: 5000
       leak-detection-threshold: 60000
 
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@localhost:27017/${MONGO_DB_NAME}?authSource=admin
+      auto-index-creation: true
+
   # JPA Configuration
   jpa:
     hibernate:
@@ -113,3 +118,15 @@ aws:
     secret-key: ${AWS_SECRET_ACCESS_KEY:dev-secret-key}
     region: ${AWS_REGION:ap-southeast-1}
     bucket-name: ${AWS_S3_BUCKET_NAME:lms-images}
+
+# Socket.IO Configuration
+socket:
+  server:
+    host: ${SOCKET_HOST:localhost}
+    port: ${SOCKET_PORT:9092}
+    boss-threads: 1
+    worker-threads: 100
+    allow-custom-requests: true
+    upgrade-timeout: 10000
+    ping-timeout: 60000
+    ping-interval: 25000
