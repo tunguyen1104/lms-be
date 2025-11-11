@@ -12,6 +12,7 @@ import java.util.Optional;
 public interface ConversationRepository extends MongoRepository<Conversation, String> {
     Optional<Conversation> findByParticipantsHash(String hash);
 
+    @Query("{'participantIds': ?0}")
     Page<Conversation> findAllByParticipantIdsContains(Long userId, Pageable pageable);
 
     @Query("{'participantIds' : ?0, 'participants.fullName' : {$regex : ?1, $options: 'i'}}")

@@ -5,7 +5,6 @@ import com.corundumstudio.socketio.SocketIOServer;
 import com.corundumstudio.socketio.Transport;
 import com.corundumstudio.socketio.protocol.JacksonJsonSupport;
 import com.project.lms.modules.auth.application.AuthenticationService;
-import com.project.lms.shared.config.ApplicationProperties;
 import com.project.lms.shared.config.SocketProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -19,7 +18,6 @@ public class SocketIOConfig {
 
     private final SocketProperties socketProperties;
     private final AuthenticationService authenticationService;
-    private final ApplicationProperties applicationProperties;
 
     @Bean
     public SocketIOServer socketIOServer() {
@@ -46,11 +44,8 @@ public class SocketIOConfig {
         
         // JSON support
         config.setJsonSupport(new JacksonJsonSupport());
-        
-        // CORS configuration - read from application.yml
-        String allowedOrigins = applicationProperties.getCors().getAllowedOrigins();
-        config.setOrigin(allowedOrigins);
-        log.info("CORS allowed origins: {}", allowedOrigins);
+
+        config.setOrigin(null);
         
         // Authentication configuration
         // Validate JWT token before allowing WebSocket connection
