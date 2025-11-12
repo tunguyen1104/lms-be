@@ -1,5 +1,6 @@
 package com.project.lms.modules.course.domain;
 
+import com.project.lms.modules.course.api.dto.LessonRequest;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -41,4 +42,9 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     @Query("SELECT DISTINCT l FROM Lesson l JOIN FETCH l.chapter WHERE l.id IN :ids")
     List<Lesson> findAllByIdWithChapter(@Param("ids") Collection<Long> ids);
+
+    @Query("SELECT distinct l from Lesson l LEFT JOIN FETCH  l.chapter where l.chapter.id = :chapterId")
+    List<Lesson> findAllByChapterId(@Param("chapterId") Long chapterId);
+    @Query("SELECT l FROM Lesson l WHERE l.chapter.id = :chapterId AND l.id = :lessonId")
+    Optional<Lesson> findByIdAndChapterId(@Param("chapterId") Long chapterId,@Param("lessonId") Long lessonId);
 }

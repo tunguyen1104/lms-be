@@ -10,6 +10,7 @@ import java.util.List;
 @Getter
 @Setter
 public class LessonRequest implements Serializable {
+    private Long id;
 
     @NotBlank(message = "Lesson title is required")
     @Size(min = 3, max = 200, message = "Lesson title must be between 3 and 200 characters")
@@ -32,4 +33,6 @@ public class LessonRequest implements Serializable {
     private String videoUrl;
 
     private List<String> lessonMaterials;
+
+    private Integer orderIndex;
 }

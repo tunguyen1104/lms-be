@@ -2,16 +2,22 @@ package com.project.lms.modules.course.application;
 
 import com.project.lms.modules.course.api.dto.*;
 import com.project.lms.modules.course.domain.*;
+import com.project.lms.modules.course.mapper.ChapterMapper;
 import com.project.lms.modules.course.mapper.CourseMapper;
+import com.project.lms.modules.course.mapper.LessonMapper;
+import com.project.lms.modules.course.validator.ChapterValidator;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.file.application.FileService;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.modules.user.domain.UserRole;
+import com.project.lms.shared.api.PageResponse;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.enums.DefaultUrl;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.utils.AuthenticationFacade;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -25,10 +31,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,6 +50,10 @@ public class CourseService {
     AuthenticationFacade authenticationFacade;
     FileService fileService;
     LessonService lessonService;
+    ChapterMapper chapterMapper;
+    LessonMapper lessonMapper;
+    private final ChapterValidator chapterValidator;
+    private final ChapterService chapterService;
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     @Transactional
@@ -164,7 +172,7 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CourseResponse> searchCourses(String keyword, CourseStatus status, Difficulty difficulty, Long teacherId, Long categoryId, int pageNumber, int pageSize) {
+    public PageResponse<List<CourseResponse>> searchCourses(String keyword, CourseStatus status, Difficulty difficulty, Long teacherId, Long categoryId, int pageNumber, int pageSize) {
         log.info("Searching courses with keyword: {}, status: {}, difficulty: {}, teacherId: {}", keyword, status, difficulty, teacherId);
 
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
@@ -173,9 +181,19 @@ public class CourseService {
         if(user.getRole().getName().equals(UserRole.ADMIN.name())) {
             coursePage = courseRepository.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageable);
         } else {
-            coursePage = courseRepository.searchCourses(keyword, CourseStatus.PUBLISHED, difficulty, teacherId, categoryId, pageable);
+            coursePage = courseRepository.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageable);
         }
-        return coursePage.map(courseMapper::toResponse);
+        List<CourseResponse> courseResponses = coursePage.getContent()
+                .stream()
+                .map(courseMapper::toResponse)
+                .toList();
+        return PageResponse.<List<CourseResponse>>builder()
+                .pageNumber(coursePage.getNumber() + 1) // convert back to 1-based
+                .pageSize(coursePage.getSize())
+                .totalPage(coursePage.getTotalPages())
+                .totalElements(coursePage.getTotalElements())
+                .items(courseResponses)
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -204,7 +222,7 @@ public class CourseService {
     }
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
-    public Page<CourseResponse> getMyCourses(int pageNumber, int pageSize) {
+    public PageResponse<List<CourseResponse>> getMyCourses(int pageNumber, int pageSize) {
         User user = authenticationFacade.getAuthenticatedUser();
 
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
@@ -217,8 +235,17 @@ public class CourseService {
             coursePage = courseRepository.findEnrolledCoursesByStudentIdAndEnrollmentStatus(user.getId(), Enrollment.Status.APPROVED, pageable);
             log.info("Retrieved {} enrolled courses for student {}", coursePage.getTotalElements(), user.getId());
         }
-
-        return coursePage.map(courseMapper::toResponse);
+        List<CourseResponse> courseResponses = coursePage.getContent()
+                .stream()
+                .map(courseMapper::toResponse)
+                .toList();
+        return PageResponse.<List<CourseResponse>>builder()
+                .pageNumber(coursePage.getNumber() + 1) // convert back to 1-based
+                .pageSize(coursePage.getSize())
+                .totalPage(coursePage.getTotalPages())
+                .totalElements(coursePage.getTotalElements())
+                .items(courseResponses)
+                .build();
     }
     
     /**
@@ -342,7 +369,7 @@ public class CourseService {
         }
 
         List<Chapter> chapters = new ArrayList<>();
-        List<CourseWithContentRequest.ChapterWithLessonsRequest> chapterRequests = request.getChapters();
+        List<ChapterWithLessonsRequest> chapterRequests = request.getChapters();
         
         // Get course entity once
         Course course = courseRepository.findById(courseResponse.getId())
@@ -350,7 +377,7 @@ public class CourseService {
         
         // Pre-calculate chapter order indexes (0, 1, 2, ...)
         for (int i = 0; i < chapterRequests.size(); i++) {
-            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(i);
+            ChapterWithLessonsRequest chapterReq = chapterRequests.get(i);
             
             // Validate chapter title uniqueness
             if (chapterRepository.existsByTitleAndCourse_Id(chapterReq.getTitle(), course.getId())) {
@@ -374,7 +401,7 @@ public class CourseService {
         
         for (int chapterIndex = 0; chapterIndex < savedChapters.size(); chapterIndex++) {
             Chapter savedChapter = savedChapters.get(chapterIndex);
-            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
+            ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
             
             if (chapterReq.getLessons() != null && !chapterReq.getLessons().isEmpty()) {
                 List<LessonRequest> lessonRequests = chapterReq.getLessons();
@@ -468,5 +495,4 @@ public class CourseService {
         
         return response;
     }
-
 }
