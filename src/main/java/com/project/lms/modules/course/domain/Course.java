@@ -47,4 +47,14 @@ public class Course extends BaseEntity {
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Chapter> chapters = new ArrayList<>();
+
+    public void addChapter(Chapter chapter) {
+        chapters.add(chapter);
+        chapter.setCourse(this);
+    }
+
+    public void removeChapter(Chapter chapter) {
+        chapters.remove(chapter);
+        chapter.setCourse(null);
+    }
 }

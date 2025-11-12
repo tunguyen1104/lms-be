@@ -25,4 +25,15 @@ public class Chapter extends BaseEntity {
     @OneToMany(mappedBy = "chapter", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Lesson> lessons = new ArrayList<>();
+
+    // Helper method for bidirectional relationship
+    public void addLesson(Lesson lesson) {
+        lessons.add(lesson);
+        lesson.setChapter(this);
+    }
+
+    public void removeLesson(Lesson lesson) {
+        lessons.remove(lesson);
+        lesson.setChapter(null);
+    }
 }

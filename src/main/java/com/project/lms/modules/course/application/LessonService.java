@@ -112,6 +112,20 @@ public class LessonService {
         return lessonMapper.toResponse(updatedLesson);
     }
 
+    @Transactional
+    public LessonResponse updateLesson(Long chapterId, LessonRequest request) {
+        Lesson lesson = lessonRepository.findByIdAndChapterId(request.getId(), chapterId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        if (!lesson.getTitle().equals(request.getTitle()) &&
+                lessonRepository.existsByTitleInChapter(chapterId, request.getTitle(), lesson.getId())) {
+            throw new AppException(ErrorCode.LESSON_TITLE_EXISTED);
+        }
+
+        lessonMapper.updateEntityFromRequest(request, lesson);
+        return lessonMapper.toResponse(lessonRepository.save(lesson));
+    }
+
     public void validateLessonContent(LessonRequest lessonRequest, MultipartFile videoFile) {
         switch (lessonRequest.getType()) {
             case MARKDOWN -> {
