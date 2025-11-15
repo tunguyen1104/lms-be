@@ -22,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Log4j2
@@ -129,8 +130,10 @@ public class MessageService {
             return;
         }
 
+        // Track which messages were actually updated
+        List<Message> updatedMessages = new ArrayList<>();
+        
         // Validate user is participant in all conversations and collect messages to update
-        int updatedCount = 0;
         for (Message message : messages) {
             try {
                 validateUserInConversation(message.getConversationId(), currentUser.getId());
@@ -139,7 +142,7 @@ public class MessageService {
                 if (!message.getStatus().equals(Message.MessageStatus.READ)
                         && !currentUser.getId().equals(message.getSender().getUserId())) {
                     message.setStatus(Message.MessageStatus.READ);
-                    updatedCount++;
+                    updatedMessages.add(message);
                 }
             } catch (Exception e) {
                 log.error("Failed to validate or prepare message {} for read: {}", message.getId(), e.getMessage());
@@ -147,15 +150,12 @@ public class MessageService {
         }
 
         // Batch save all updated messages at once
-        if (updatedCount > 0) {
-            messageRepository.saveAll(messages);
-            log.debug("Batch saved {} messages", updatedCount);
-        }
-
-        // Send WebSocket notifications
-        for (Message message : messages) {
-            if (message.getStatus().equals(Message.MessageStatus.READ)
-                    && !currentUser.getId().equals(message.getSender().getUserId())) {
+        if (!updatedMessages.isEmpty()) {
+            messageRepository.saveAll(updatedMessages);
+            log.debug("Batch saved {} messages", updatedMessages.size());
+            
+            // Send WebSocket notifications only for messages that were actually updated
+            for (Message message : updatedMessages) {
                 try {
                     socketIOService.notifyMessageRead(
                             message.getSender().getUserId(),
@@ -169,7 +169,7 @@ public class MessageService {
         }
         
         log.info("📬 Marked {} out of {} messages as read by user {}", 
-                updatedCount, messageIds.size(), currentUser.getId());
+                updatedMessages.size(), messageIds.size(), currentUser.getId());
     }
 
     public MessageResponse getLastMessage(String conversationId) {
@@ -178,12 +178,15 @@ public class MessageService {
 
         validateUserInConversation(conversationId, currentUser.getId());
 
-        Message lastMessage = messageRepository.findTopByConversationIdOrderByCreatedDateDesc(conversationId)
-                .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
-
-        log.info("Found last message: {} in conversation: {}", lastMessage.getId(), conversationId);
-
-        return toMessageResponse(lastMessage, currentUser.getId());
+        return messageRepository.findTopByConversationIdOrderByCreatedDateDesc(conversationId)
+                .map(message -> {
+                    log.info("Found last message: {} in conversation: {}", message.getId(), conversationId);
+                    return toMessageResponse(message, currentUser.getId());
+                })
+                .orElseGet(() -> {
+                    log.info("No messages found in conversation: {} - returning null", conversationId);
+                    return null;
+                });
     }
 
     /**
