@@ -15,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/messages")
@@ -94,20 +96,20 @@ public class MessageController {
     }
 
     @Operation(
-            summary = "Mark message as read",
-            description = "Mark a specific message as read. User must be a participant of the conversation and not the sender."
+            summary = "Mark messages as read",
+            description = "Mark multiple messages as read. User must be a participant of the conversation and not the sender of these messages."
     )
-    @PutMapping("/{messageId}/read")
+    @PutMapping("/read")
     @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
-    public ResponseEntity<?> markMessageAsRead(@PathVariable String messageId) {
-        log.info("Request to mark message as read: {}", messageId);
+    public ResponseEntity<?> markMessagesAsRead(@RequestBody List<String> messageIds) {
+        log.info("Request to mark {} messages as read", messageIds.size());
 
-        messageService.markMessageAsRead(messageId);
+        messageService.markMessagesAsRead(messageIds);
 
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
-                        .message("Message marked as read")
+                        .message(String.format("%d message(s) marked as read", messageIds.size()))
                         .build()
         );
     }
