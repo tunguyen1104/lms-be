@@ -110,17 +110,28 @@ public class SocketIOService {
                 String userRoom = "user:" + userId;
                 client.leaveRoom(userRoom);
                 log.debug("👋 Client left room: {}", userRoom);
-                
+
+                log.info("🔌 Client disconnected - SessionId: {}, UserId: {}, Room: {}",
+                        sessionId, userId, userRoom);
+
                 // 3. Delete session from Redis
                 socketSessionRepository.deleteById(sessionId);
                 
-                log.info("🔌 Client disconnected - SessionId: {}, UserId: {}, Room: {}", 
-                        sessionId, userId, userRoom);
+                // 4. Use a small delay to allow any in-flight connections to complete
+                // then check if user truly has no more active connections
+                try {
+                    Thread.sleep(100); // 100ms delay to handle race conditions
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
                 
-                // 4. Check if user still has other active connections
-                // Only broadcast offline if this was the last connection
-                if (socketIOServer.getRoomOperations(userRoom).getClients().isEmpty()) {
+                // Double-check: verify both Socket.IO room AND Redis sessions
+                boolean hasActiveClients = !socketIOServer.getRoomOperations(userRoom).getClients().isEmpty();
+                boolean hasActiveSessions = socketSessionRepository.existsByUserIdAndStatus(userId, SocketSession.SessionStatus.ACTIVE);
+                
+                if (!hasActiveClients && !hasActiveSessions) {
                     broadcastUserOnlineStatus(userId, false);
+                    log.debug("👤 User {} is now completely offline", userId);
                 }
             } else {
                 // Session not found, just delete
