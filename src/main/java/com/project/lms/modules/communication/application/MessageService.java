@@ -22,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
 
 @Log4j2
 @Service
@@ -111,34 +112,64 @@ public class MessageService {
         return messagePage.map(message -> toMessageResponse(message, currentUser.getId()));
     }
 
-    public void markMessageAsRead(String messageId) {
+    public void markMessagesAsRead(List<String> messageIds) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
-        log.info("Marking message as read: {} by user: {}", messageId, currentUser.getId());
+        log.info("Marking {} messages as read by user: {}", messageIds.size(), currentUser.getId());
 
-        Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
-
-        validateUserInConversation(message.getConversationId(), currentUser.getId());
-
-        // Only update if not already read and user is not the sender
-        if (!message.getStatus().equals(Message.MessageStatus.READ)
-                && !currentUser.getId().equals(message.getSender().getUserId())) {
-            message.setStatus(Message.MessageStatus.READ);
-            messageRepository.save(message);
-            log.info("Message marked as read: {}", messageId);
-
-            // Notify sender that message was read via WebSocket
-            socketIOService.notifyMessageRead(
-                    message.getSender().getUserId(),
-                    messageId,
-                    currentUser.getId()
-            );
-            
-            log.info("📬 Notified sender {} that message {} was read by user {}", 
-                    message.getSender().getUserId(), messageId, currentUser.getId());
-        } else {
-            log.info("Message already read or user is sender: {}", messageId);
+        if (messageIds.isEmpty()) {
+            log.warn("No message IDs provided for marking as read");
+            return;
         }
+
+        // Batch fetch all messages
+        List<Message> messages = messageRepository.findAllById(messageIds);
+        
+        if (messages.isEmpty()) {
+            log.warn("No messages found for provided IDs");
+            return;
+        }
+
+        // Validate user is participant in all conversations and collect messages to update
+        int updatedCount = 0;
+        for (Message message : messages) {
+            try {
+                validateUserInConversation(message.getConversationId(), currentUser.getId());
+
+                // Only update if not already read and user is not the sender
+                if (!message.getStatus().equals(Message.MessageStatus.READ)
+                        && !currentUser.getId().equals(message.getSender().getUserId())) {
+                    message.setStatus(Message.MessageStatus.READ);
+                    updatedCount++;
+                }
+            } catch (Exception e) {
+                log.error("Failed to validate or prepare message {} for read: {}", message.getId(), e.getMessage());
+            }
+        }
+
+        // Batch save all updated messages at once
+        if (updatedCount > 0) {
+            messageRepository.saveAll(messages);
+            log.debug("Batch saved {} messages", updatedCount);
+        }
+
+        // Send WebSocket notifications
+        for (Message message : messages) {
+            if (message.getStatus().equals(Message.MessageStatus.READ)
+                    && !currentUser.getId().equals(message.getSender().getUserId())) {
+                try {
+                    socketIOService.notifyMessageRead(
+                            message.getSender().getUserId(),
+                            message.getId(),
+                            currentUser.getId()
+                    );
+                } catch (Exception e) {
+                    log.error("Failed to notify read status for message {}: {}", message.getId(), e.getMessage());
+                }
+            }
+        }
+        
+        log.info("📬 Marked {} out of {} messages as read by user {}", 
+                updatedCount, messageIds.size(), currentUser.getId());
     }
 
     /**
