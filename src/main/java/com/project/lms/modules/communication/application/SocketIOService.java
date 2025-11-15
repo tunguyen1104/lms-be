@@ -84,6 +84,9 @@ public class SocketIOService {
                     "timestamp", Instant.now().toString()
             ));
 
+            // 4. Broadcast user online status to all connected clients
+            broadcastUserOnlineStatus(userId, true);
+
         } catch (Exception e) {
             log.error("❌ Error during client connection: {}", e.getMessage(), e);
             client.sendEvent("error", Map.of(
@@ -95,8 +98,49 @@ public class SocketIOService {
 
     private void onDisconnect(SocketIOClient client) {
         String sessionId = client.getSessionId().toString();
-        socketSessionRepository.deleteById(sessionId);
-        log.info("🔌 Client disconnected - SessionId: {}", sessionId);
+        
+        try {
+            // 1. Get session info before deletion to access userId
+            SocketSession session = socketSessionRepository.findById(sessionId).orElse(null);
+            
+            if (session != null) {
+                Long userId = session.getUserId();
+                
+                // 2. Leave user room before deleting session
+                String userRoom = "user:" + userId;
+                client.leaveRoom(userRoom);
+                log.debug("👋 Client left room: {}", userRoom);
+
+                log.info("🔌 Client disconnected - SessionId: {}, UserId: {}, Room: {}",
+                        sessionId, userId, userRoom);
+
+                // 3. Delete session from Redis
+                socketSessionRepository.deleteById(sessionId);
+                
+                // 4. Use a small delay to allow any in-flight connections to complete
+                // then check if user truly has no more active connections
+                try {
+                    Thread.sleep(100); // 100ms delay to handle race conditions
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                
+                // Double-check: verify both Socket.IO room AND Redis sessions
+                boolean hasActiveClients = !socketIOServer.getRoomOperations(userRoom).getClients().isEmpty();
+                boolean hasActiveSessions = socketSessionRepository.existsByUserIdAndStatus(userId, SocketSession.SessionStatus.ACTIVE);
+                
+                if (!hasActiveClients && !hasActiveSessions) {
+                    broadcastUserOnlineStatus(userId, false);
+                    log.debug("👤 User {} is now completely offline", userId);
+                }
+            } else {
+                // Session not found, just delete
+                socketSessionRepository.deleteById(sessionId);
+                log.warn("⚠️ Client disconnected but session not found in Redis - SessionId: {}", sessionId);
+            }
+        } catch (Exception e) {
+            log.error("❌ Error during client disconnection: {}", e.getMessage(), e);
+        }
     }
 
     public void broadcastNewMessage(String conversationId, List<Long> participantIds, MessageResponse messageResponse) {
@@ -178,8 +222,40 @@ public class SocketIOService {
             return false;
         }
 
-        boolean isOnline = socketSessionRepository.existsByUserIdAndStatus(userId, SocketSession.SessionStatus.ACTIVE);
-        log.trace("🔍 User {} online status: {}", userId, isOnline);
+        String userRoom = "user:" + userId;
+        boolean isOnline = !socketIOServer.getRoomOperations(userRoom).getClients().isEmpty();
+        
+        // If Redis shows online but no actual clients, clean up stale sessions
+        if (!isOnline && socketSessionRepository.existsByUserIdAndStatus(userId, SocketSession.SessionStatus.ACTIVE)) {
+            log.warn("⚠️ Found stale Redis session for userId: {}. Cleaning up...", userId);
+            List<SocketSession> staleSessions = socketSessionRepository.findByUserIdAndStatus(userId, SocketSession.SessionStatus.ACTIVE);
+            staleSessions.forEach(session -> socketSessionRepository.deleteById(session.getSocketSessionId()));
+            log.info("🧹 Cleaned up {} stale session(s) for userId: {}", staleSessions.size(), userId);
+        }
+        
+        log.trace("🔍 User {} online status: {} (actual clients: {})", userId, isOnline, 
+                socketIOServer.getRoomOperations(userRoom).getClients().size());
         return isOnline;
+    }
+
+    private void broadcastUserOnlineStatus(Long userId, boolean isOnline) {
+        try {
+            String eventName = isOnline ? "user_online" : "user_offline";
+            Map<String, Object> statusData = Map.of(
+                "userId", userId,
+                "timestamp", Instant.now().toString()
+            );
+
+            String statusJson = objectMapper.writeValueAsString(statusData);
+
+            // Broadcast to all connected clients
+            socketIOServer.getBroadcastOperations().sendEvent(eventName, statusJson);
+
+            log.debug("📢 Broadcasted {} status for userId: {}", isOnline ? "online" : "offline", userId);
+        } catch (JsonProcessingException e) {
+            log.error("❌ Failed to serialize user status for userId {}: {}", userId, e.getMessage());
+        } catch (Exception e) {
+            log.error("❌ Failed to broadcast user status for userId {}: {}", userId, e.getMessage());
+        }
     }
 }
