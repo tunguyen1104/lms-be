@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -101,7 +102,7 @@ public class MessageController {
     )
     @PutMapping("/read")
     @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
-    public ResponseEntity<?> markMessagesAsRead(@RequestBody List<String> messageIds) {
+    public ResponseEntity<?> markMessagesAsRead(@RequestBody @NotNull List<String> messageIds) {
         log.info("Request to mark {} messages as read", messageIds.size());
 
         messageService.markMessagesAsRead(messageIds);
@@ -116,7 +117,7 @@ public class MessageController {
 
     @Operation(
             summary = "Get last message of conversation",
-            description = "Retrieve the most recent message in a specific conversation. User must be a participant of the conversation."
+            description = "Retrieve the most recent message in a specific conversation. Returns null if conversation has no messages. User must be a participant of the conversation."
     )
     @GetMapping("/last")
     @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
@@ -129,6 +130,7 @@ public class MessageController {
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
                         .data(lastMessage)
+                        .message(lastMessage == null ? "No messages in conversation" : null)
                         .build()
         );
     }
