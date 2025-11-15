@@ -113,4 +113,23 @@ public class MessageController {
                         .build()
         );
     }
+
+    @Operation(
+            summary = "Get last message of conversation",
+            description = "Retrieve the most recent message in a specific conversation. User must be a participant of the conversation."
+    )
+    @GetMapping("/last")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public ResponseEntity<?> getLastMessage(@RequestParam String conversationId) {
+        log.info("Request to get last message for conversation: {}", conversationId);
+
+        var lastMessage = messageService.getLastMessage(conversationId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(lastMessage)
+                        .build()
+        );
+    }
 }

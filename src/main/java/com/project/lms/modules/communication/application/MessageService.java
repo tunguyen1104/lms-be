@@ -172,6 +172,20 @@ public class MessageService {
                 updatedCount, messageIds.size(), currentUser.getId());
     }
 
+    public MessageResponse getLastMessage(String conversationId) {
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        log.info("Fetching last message for conversation: {} by user: {}", conversationId, currentUser.getId());
+
+        validateUserInConversation(conversationId, currentUser.getId());
+
+        Message lastMessage = messageRepository.findTopByConversationIdOrderByCreatedDateDesc(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.MESSAGE_NOT_FOUND));
+
+        log.info("Found last message: {} in conversation: {}", lastMessage.getId(), conversationId);
+
+        return toMessageResponse(lastMessage, currentUser.getId());
+    }
+
     /**
      * Validates that the user is a participant of the specified conversation.
      * Throws AppException with CONVERSATION_NOT_FOUND if conversation doesn't exist
