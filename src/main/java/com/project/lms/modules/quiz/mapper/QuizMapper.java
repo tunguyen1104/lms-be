@@ -185,6 +185,7 @@ public class QuizMapper {
         quiz.setShuffleAnswers(request.getShuffleAnswers());
         quiz.setShowResults(request.getShowResults());
         quiz.setShowCorrectAnswers(request.getShowCorrectAnswers());
+        quiz.setIsActive(request.getIsActive());
     }
 
     public void updateQuestionFromRequest(QuestionUpdateRequest request, Question question) {
