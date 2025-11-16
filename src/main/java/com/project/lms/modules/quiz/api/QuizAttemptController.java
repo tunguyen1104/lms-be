@@ -42,21 +42,6 @@ public class QuizAttemptController {
     }
 
     /**
-     * Get current in-progress attempt
-     * Student only - automatically resolves enrollment from authenticated user
-     */
-    @GetMapping("/quiz/{quizId}/current")
-    @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Get current attempt", description = "Get current in-progress attempt for a quiz (auto-resolves enrollment)")
-    public ApiResponse<QuizAttemptResponse> getCurrentAttempt(@PathVariable Long quizId) {
-        QuizAttemptResponse response = quizAttemptService.getCurrentAttempt(quizId);
-        return ApiResponse.<QuizAttemptResponse>builder()
-                .data(response)
-                .status(ApiResponse.Status.SUCCESS)
-                .build();
-    }
-
-    /**
      * Get attempt history for a quiz
      * Student only - can view their own history (auto-resolves enrollment)
      */
@@ -161,7 +146,7 @@ public class QuizAttemptController {
     @GetMapping("/course/{courseId}/available")
     @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Get available quizzes", description = "Get quizzes in a course that student has not completed yet (no COMPLETED attempts)")
-    public ApiResponse<List<QuizResponse>> getAvailableQuizzes(@PathVariable Long courseId) {
+    public ApiResponse<List<QuizResponse>> getIncompleteQuizzes(@PathVariable Long courseId) {
         List<QuizResponse> response = quizAttemptService.getAvailableQuizzes(courseId);
         return ApiResponse.<List<QuizResponse>>builder()
                 .data(response)

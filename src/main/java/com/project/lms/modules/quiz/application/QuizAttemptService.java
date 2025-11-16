@@ -135,38 +135,6 @@ public class QuizAttemptService {
     }
 
     /**
-     * Get current in-progress attempt
-     * Automatically resolves enrollment from authenticated user and quiz's courseId
-     */
-    @Transactional(readOnly = true)
-    public QuizAttemptResponse getCurrentAttempt(Long quizId) {
-        // Get current user
-        User currentUser = authenticationFacade.getAuthenticatedUser();
-
-        // Verify quiz exists
-        Quiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
-
-        // Get enrollment for current user and quiz's course
-        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentIdAndStatus(
-                quiz.getCourseId(),
-                currentUser.getId(),
-                Enrollment.Status.APPROVED
-        ).orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-
-        // Get current attempt
-        QuizAttempt currentAttempt = quizAttemptRepository
-                .findByQuizAndEnrollmentAndStatus(quizId, enrollment.getId(), AttemptStatus.IN_PROGRESS)
-                .orElse(null);
-
-        if (currentAttempt == null) {
-            return null;
-        }
-
-        return quizAttemptMapper.toAttemptResponse(currentAttempt);
-    }
-
-    /**
      * Get attempt history for a quiz
      * Automatically resolves enrollment from authenticated user and quiz's courseId
      */
