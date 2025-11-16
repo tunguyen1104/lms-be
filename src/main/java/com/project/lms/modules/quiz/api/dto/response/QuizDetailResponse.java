@@ -22,8 +22,9 @@ public class QuizDetailResponse {
     private String description;
     private QuizType quizType;
     private Long courseId;
+    private String courseName;
     private Long lessonId;
-    
+    private String lessonTitle;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Integer maxAttempts;

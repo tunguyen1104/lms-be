@@ -64,7 +64,9 @@ public class QuizMapper {
                 .description(quiz.getDescription())
                 .quizType(quiz.getQuizType())
                 .courseId(quiz.getCourseId())
+                .courseName(null)
                 .lessonId(quiz.getLessonId())
+                .lessonTitle(null)
                 .startTime(quiz.getStartTime())
                 .endTime(quiz.getEndTime())
                 .maxAttempts(quiz.getMaxAttempts())
@@ -185,6 +187,7 @@ public class QuizMapper {
         quiz.setShuffleAnswers(request.getShuffleAnswers());
         quiz.setShowResults(request.getShowResults());
         quiz.setShowCorrectAnswers(request.getShowCorrectAnswers());
+        quiz.setIsActive(request.getIsActive());
     }
 
     public void updateQuestionFromRequest(QuestionUpdateRequest request, Question question) {
