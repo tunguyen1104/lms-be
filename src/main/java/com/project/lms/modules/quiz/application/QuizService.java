@@ -2,6 +2,7 @@ package com.project.lms.modules.quiz.application;
 
 import com.project.lms.modules.course.domain.Course;
 import com.project.lms.modules.course.domain.CourseRepository;
+import com.project.lms.modules.course.domain.Lesson;
 import com.project.lms.modules.course.domain.LessonRepository;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.quiz.api.dto.request.*;
@@ -110,7 +111,7 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public Object getQuizById(Long quizId) {
+    public QuizDetailResponse getQuizById(Long quizId) {
         log.info("Getting quiz by ID: {}", quizId);
 
         Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(quizId)
@@ -119,17 +120,29 @@ public class QuizService {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         String roleName = currentUser.getRole().getName().toUpperCase();
 
+        Course course = courseRepository.findById(quiz.getCourseId())
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        QuizDetailResponse response = quizMapper.toDetailResponse(quiz);
+        response.setCourseName(course.getTitle());
+
+        if (quiz.getQuizType() == QuizType.LESSON_QUIZ && quiz.getLessonId() != null) {
+            String lessonTitle = lessonRepository.findById(quiz.getLessonId())
+                    .map(Lesson::getTitle)
+                    .orElse(null);
+            response.setLessonTitle(lessonTitle);
+        }
+
         // ADMIN and TEACHER get full details with correct answers
         if (UserRole.ADMIN.name().equals(roleName) || UserRole.TEACHER.name().equals(roleName)) {
             log.debug("Returning full quiz details for ADMIN/TEACHER");
-            return quizMapper.toDetailResponse(quiz);
+            return response;
         }
 
         boolean isEnrollment = enrollmentRepository.existsByCourse_IdAndStudent_Id(quiz.getCourseId(), currentUser.getId());
         // STUDENT gets quiz without correct answers (only if enrolled)
         if (UserRole.STUDENT.name().equals(roleName) && isEnrollment) {
             log.debug("Returning quiz without answers for STUDENT");
-            QuizDetailResponse response = quizMapper.toDetailResponse(quiz);
 
             // Remove correct answer information
             if (response.getQuestions() != null) {
