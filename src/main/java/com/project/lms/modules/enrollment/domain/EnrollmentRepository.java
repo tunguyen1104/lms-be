@@ -31,9 +31,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     @Query("SELECT e FROM Enrollment e " +
             "JOIN FETCH e.course c " +
-            "JOIN FETCH e.student s " +
-            "WHERE e.student.id = :studentId")
-    Page<Enrollment> findByStudentId(@Param("studentId") Long studentId, Pageable pageable);
+            "WHERE e.student.id = :studentId AND (:status IS NULL OR e.status = :status)")
+    Page<Enrollment> findByStudentIdAndStatus(@Param("status") Enrollment.Status status, @Param("studentId") Long studentId, Pageable pageable);
 
     boolean existsByCourse_IdAndStudent_Id(Long courseId, Long studentId);
 

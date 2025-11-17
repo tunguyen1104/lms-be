@@ -73,14 +73,14 @@ public class EnrollmentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<EnrollmentResponse> getMyEnrollments(int pageNumber, int pageSize) {
+    public Page<EnrollmentPreviewResponse> getMyEnrollments(Enrollment.Status status, int pageNumber, int pageSize) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Getting enrollments for student {}", currentUser.getId());
 
         int page = pageNumber > 0 ? pageNumber - 1 : 0;
         Pageable pageable = PageRequest.of(page, pageSize, Sort.by("createdAt").ascending());
-        Page<Enrollment> enrollments = enrollmentRepository.findByStudentId(currentUser.getId(), pageable);
-        return enrollments.map(enrollmentMapper::toEnrollmentResponse);
+        Page<Enrollment> enrollments = enrollmentRepository.findByStudentIdAndStatus(status, currentUser.getId(), pageable);
+        return enrollments.map(enrollmentMapper::toEnrollmentPreviewResponse);
     }
 
     private void verifyAdminOrStudentOwner(Enrollment enrollment) {
