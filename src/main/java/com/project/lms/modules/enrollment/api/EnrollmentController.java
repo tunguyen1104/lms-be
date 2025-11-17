@@ -58,12 +58,13 @@ public class EnrollmentController {
     @GetMapping("/student")
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<?> getMyEnrollments(
+            @Parameter(description = "Filter by enrollment status (PENDING, APPROVED, REJECTED)") @RequestParam(required = false) Enrollment.Status status,
             @RequestParam(defaultValue = "1", required = false) int pageNumber,
             @RequestParam(defaultValue = "20", required = false) int pageSize) {
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
-                        .data(enrollmentService.getMyEnrollments(pageNumber, pageSize))
+                        .data(enrollmentService.getMyEnrollments(status, pageNumber, pageSize))
                         .build()
         );
     }
