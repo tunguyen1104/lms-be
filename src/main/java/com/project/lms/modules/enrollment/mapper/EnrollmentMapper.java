@@ -19,5 +19,5 @@ public interface EnrollmentMapper {
     EnrollmentResponse toEnrollmentResponse(Enrollment enrollment);
 
     @Mapping(target = "course", source = "course")
-    EnrollmentPreviewResponse  toEnrollmentPreviewResponse(Enrollment enrollment);
+    EnrollmentPreviewResponse toEnrollmentPreviewResponse(Enrollment enrollment);
 }
