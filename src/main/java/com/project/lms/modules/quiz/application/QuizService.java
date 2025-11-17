@@ -24,9 +24,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -162,15 +164,44 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public Page<QuizResponse> getQuizzesByCourse(Long courseId, int page, int size, Long lessonId, QuizType quizType, String title) {
-        log.info("Getting quizzes for course: {} with filters - lessonId: {}, quizType: {}, title: {}", 
-                courseId, lessonId, quizType, title);
+    public Page<QuizResponse> searchQuizzes(Long courseId, String title, QuizType quizType, Boolean isActive, LocalDateTime startDate,
+                                            LocalDateTime endDate, int pageNumber, int pageSize) {
+        log.info("Getting quizzes for course: {} with filters - quizType: {}, title: {}, isActive: {}, startDate: {}, endDate: {}," +
+                "pageNumber: {}," + "pageSize: {}", courseId, quizType, title, isActive, startDate, endDate, pageNumber, pageSize);
 
-        int pageNumber = Math.max(0, page - 1);
-        Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").descending());
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole().getName().toUpperCase();
 
-        Page<Quiz> quizzes = quizRepository.findByCourseId(courseId, lessonId, title, quizType, pageable);
+        // Apply role-based filtering
+        Long studentId = null;
 
+        if (UserRole.STUDENT.name().equals(roleName)) {
+            studentId = currentUser.getId();
+            isActive = true;
+            log.debug("STUDENT filter applied: studentId={}, forced isActive=true", studentId);
+        }
+
+        // Build specification with role-based constraints
+        Specification<Quiz> specification = QuizSpecification.buildSpecification(
+                courseId,
+                title,
+                quizType,
+                isActive,
+                startDate,
+                endDate,
+                studentId
+        );
+
+        // Pagination
+        Pageable pageable = PageRequest.of(
+                Math.max(0, pageNumber - 1),
+                pageSize,
+                Sort.by("createdAt").descending()
+        );
+
+        Page<Quiz> quizzes = quizRepository.findAll(specification, pageable);
+
+        log.info("Found {} quizzes for role: {}", quizzes.getTotalElements(), roleName);
         return quizzes.map(quizMapper::toResponse);
     }
 
