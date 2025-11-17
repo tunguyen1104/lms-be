@@ -39,4 +39,7 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
     int getNextOrderIndexByChapter(@Param("courseId") Long courseId);
 
     boolean existsByTitleAndCourseId(String title, Long courseId);
+
+    @Query("SELECT c FROM Chapter c LEFT JOIN FETCH c.lessons WHERE c.course.id = :courseId ORDER BY c.orderIndex ASC")
+    List<Chapter> findAllByCourseIdWithLessonsOrderByOrderIndexAsc(@Param("courseId") Long courseId);
 }

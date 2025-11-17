@@ -27,6 +27,7 @@ public class Lesson extends BaseEntity {
     private String description;
 
     @Lob
+    @Basic(fetch = FetchType.LAZY)
     private String content;
 
     @Column(length = 500)
@@ -48,6 +49,11 @@ public class Lesson extends BaseEntity {
     public enum Type {
         VIDEO,
         YOUTUBE,
-        MARKDOWN
+        MARKDOWN,
+    }
+
+    public void addLessonMaterial(LessonMaterial material) {
+        lessonMaterials.add(material);
+        material.setLesson(this);
     }
 }

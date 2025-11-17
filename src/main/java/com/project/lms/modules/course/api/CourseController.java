@@ -22,8 +22,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/courses")
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -212,7 +210,18 @@ public class CourseController {
             @PathVariable Long courseId,
             @RequestBody @Valid @NotNull CurriculumRequest request
     ) {
-        var response = chapterService.createChaptersWithLessons(courseId, request.getChapters());
+        var response = chapterService.saveChaptersWithLessons(courseId, request.getChapters());
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(response)
+                        .build());
+    }
+
+    @GetMapping("/{courseId}")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN') or hasRole('STUDENT')")
+    public ResponseEntity<?> getCourseCurriculum(@PathVariable Long courseId) {
+        var response = courseService.getCourseCurriculum(courseId);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
