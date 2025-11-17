@@ -1,14 +1,13 @@
 package com.project.lms.modules.course.application;
 
-import com.project.lms.modules.course.validator.LessonValidator;
 import com.project.lms.modules.course.api.dto.*;
 import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.ChapterMapper;
 import com.project.lms.modules.course.mapper.LessonMapper;
+import com.project.lms.modules.course.validator.LessonValidator;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.exceptions.AppException;
 import com.project.lms.shared.exceptions.BatchValidationException;
-import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -20,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -28,7 +26,7 @@ import java.util.stream.IntStream;
 @Log4j2
 @Transactional
 public class ChapterService {
-    
+
     ChapterRepository chapterRepository;
     CourseRepository courseRepository;
     LessonRepository lessonRepository;
@@ -53,13 +51,13 @@ public class ChapterService {
         chapter.setCourse(course);
         chapter.setOrderIndex(nextOrder);
         Chapter savedChapter = chapterRepository.save(chapter);
-        
+
         log.info("Chapter created successfully with ID: {}", savedChapter.getId());
         return chapterMapper.toChapterResponse(savedChapter);
     }
 
     @Transactional
-    public BatchChapterCreationResponse createChaptersWithLessons(
+    public BatchChapterCreationResponse saveChaptersWithLessons(
             Long courseId,
             List<ChapterWithLessonsRequest> chapterWithLessonRequests
     ) {
@@ -80,117 +78,97 @@ public class ChapterService {
                     validationResult.getErrors());
             throw new BatchValidationException(validationResult);
         }
-
-        int nextChapterOrder = chapterRepository.getNextOrderIndexByChapter(courseId);
-
-        // Create all chapters with lessons
-        List<Chapter> newChapters = IntStream.range(0, chapterWithLessonRequests.size())
-                .mapToObj(i -> createChapterWithLessons(
-                        chapterWithLessonRequests.get(i),
-                        course,
-                        nextChapterOrder + i
-                ))
-                .toList();
-
-        // Add chapters to course using helper method
-        newChapters.forEach(course::addChapter);
+        List<ChapterWithLessonsResponse> savedChapterResponses = new ArrayList<>();
+        chapterWithLessonRequests.forEach(chapterWithLessonRequest -> savedChapterResponses.add(saveChapterWithLessons(courseId, chapterWithLessonRequest)));
 
         // Save through course to leverage cascading
-        Course savedCourse = courseRepository.save(course);
+        courseRepository.save(course);
 
-        // Extract saved chapters (last N chapters)
-        List<Chapter> savedChapters = savedCourse.getChapters()
-                .subList(
-                        savedCourse.getChapters().size() - newChapters.size(),
-                        savedCourse.getChapters().size()
-                );
-
-        int totalLessons = savedChapters.stream()
+        int totalLessons = savedChapterResponses.stream()
                 .mapToInt(c -> c.getLessons().size())
                 .sum();
 
         log.info("{} chapters with {} total lessons created for course {}",
-                savedChapters.size(), totalLessons, courseId);
+                savedChapterResponses.size(), totalLessons, courseId);
 
         return BatchChapterCreationResponse.builder()
-                .chapters(savedChapters.stream()
-                        .map(chapterMapper::toChapterWithLessonsResponse)
-                        .toList())
-                .totalChapters(savedChapters.size())
+                .chapters(savedChapterResponses)
+                .totalChapters(savedChapterResponses.size())
                 .totalLessons(totalLessons)
                 .build();
     }
 
     @Transactional
-    public ChapterWithLessonsResponse updateChapterWithLessons(Long chapterId, ChapterWithLessonsRequest request) {
-        log.info("Updating chapter with ID: {}", chapterId);
-
-        // Use fetch join to avoid N+1
-        Chapter chapter = chapterRepository.findByIdWithLessons(chapterId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
-
-        // Convert existing lessons into a map for fast lookup
-        Map<Long, Lesson> existingLessons = chapter.getLessons()
-                .stream()
-                .collect(Collectors.toMap(Lesson::getId, Function.identity()));
-
-        Set<Long> processedLessonIds = new HashSet<>();
-        List<Lesson> newLessons = new ArrayList<>();
-
-        // Process each lesson in request
-        for (LessonRequest lessonReq : request.getLessons()) {
-            if (lessonReq.getId() != null && existingLessons.containsKey(lessonReq.getId())) {
-                // Update existing lesson
-                Lesson existingLesson = existingLessons.get(lessonReq.getId());
-                updateExistingLesson(existingLesson, lessonReq, chapterId);
-                processedLessonIds.add(existingLesson.getId());
-            } else {
-                // Create new lesson
-                Lesson newLesson = createNewLesson(lessonReq, chapter, chapterId);
-                newLessons.add(newLesson);
+    public ChapterWithLessonsResponse saveChapterWithLessons(Long courseId, ChapterWithLessonsRequest request) {
+        Course course = courseRepository.findByIdWithChapters(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        if (request.getId() == null) {
+            // This is a NEW chapter
+            Chapter chapter = new Chapter();
+            course.addChapter(chapter); // Use helper to set bidirectional link
+            chapter.setCourse(course);
+            chapter.setTitle(request.getTitle());
+            chapter.setOrderIndex(chapterRepository.getNextOrderIndexByChapter(courseId));
+            if (request.getLessons() != null) {
+                createLessonsForChapter(chapter, request.getLessons());
             }
+            return chapterMapper.toChapterWithLessonsResponse(chapterRepository.save(chapter));
+        }
+        // This is an UPDATE to an existing chapter
+        var chapter = chapterRepository.findByIdWithLessons(request.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
+        chapter.setTitle(request.getTitle());
+        int nextOrderIndex = chapterRepository.getNextOrderIndexByChapter(courseId);
+
+        if (request.getOrderIndex() != null && request.getOrderIndex() <= nextOrderIndex) {
+            chapter.setOrderIndex(request.getOrderIndex());
+        } else {
+            chapter.setOrderIndex(nextOrderIndex);
         }
 
-        // Add new lessons using helper method
-        newLessons.forEach(chapter::addLesson);
-
-        // Remove lessons not in the request (using helper method)
-        List<Lesson> lessonsToRemove = chapter.getLessons().stream()
-                .filter(lesson -> !processedLessonIds.contains(lesson.getId()))
-                .toList();
-
-        lessonsToRemove.forEach(chapter::removeLesson);
-
-        Chapter updatedChapter = chapterRepository.save(chapter);
-
-        log.info("Chapter {} updated successfully with {} lessons",
-                updatedChapter.getId(), updatedChapter.getLessons().size());
-
-        return chapterMapper.toChapterWithLessonsResponse(updatedChapter);
+        Map<Long, Lesson> existingLessonsMap = chapter.getLessons().stream()
+                .collect(Collectors.toMap(Lesson::getId, Function.identity()));
+        if (request.getLessons() != null) {
+            for (LessonRequest lessonReq : request.getLessons()) {
+                if (lessonReq.getId() != null && existingLessonsMap.containsKey(lessonReq.getId())) {
+                    // Update existing lesson
+                    Lesson existingLesson = existingLessonsMap.get(lessonReq.getId());
+                    updateExistingLesson(existingLesson, lessonReq, chapter.getId());
+                    existingLessonsMap.remove(lessonReq.getId());
+                } else {
+                    // Create new lesson
+                    Lesson newLesson = createNewLesson(lessonReq, chapter, chapter.getId());
+                    chapter.addLesson(newLesson);
+                }
+            }
+        }
+        chapter.getLessons().clear();
+        chapter.getLessons().addAll(existingLessonsMap.values());
+        return chapterMapper.toChapterWithLessonsResponse(chapterRepository.save(chapter));
     }
 
     public ChapterResponse updateChapter(Long chapterId, ChapterRequest chapterRequest) {
         log.info("Updating chapter {}: {}", chapterId, chapterRequest.getTitle());
-        
+
         Chapter existingChapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
 
         if (!existingChapter.getTitle().equals(chapterRequest.getTitle()) &&
-            chapterRepository.existsByTitleAndCourse_Id(chapterRequest.getTitle(), chapterRequest.getCourseId())) {
+                chapterRepository.existsByTitleAndCourse_Id(chapterRequest.getTitle(), chapterRequest.getCourseId())) {
             throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
         }
-        
+
         existingChapter.setTitle(chapterRequest.getTitle());
-        
+
         Chapter updatedChapter = chapterRepository.save(existingChapter);
-        
+
         log.info("Chapter updated successfully: {}", chapterId);
         return chapterMapper.toChapterResponse(updatedChapter);
     }
 
     public void deleteChapter(DeleteChapterRequest deleteChapterRequest) {
         log.info("Attempting to delete chapter with ID: {}", deleteChapterRequest.getChapterId());
-        
+
         Chapter chapter = chapterRepository.findById(deleteChapterRequest.getChapterId())
                 .orElseThrow(() -> {
                     log.error("Chapter not found with ID: {}", deleteChapterRequest.getChapterId());
@@ -200,9 +178,9 @@ public class ChapterService {
         // Store chapter info before deletion
         Integer deletedOrderIndex = chapter.getOrderIndex();
         String chapterTitle = chapter.getTitle();
-        
+
         log.info("Deleting chapter '{}' (order: {}) from course ID: {}", chapterTitle, deletedOrderIndex, deleteChapterRequest.getCourseId());
-        
+
         // Check and log lesson count
         long lessonCount = lessonRepository.countByChapterId(deleteChapterRequest.getChapterId());
         if (lessonCount > 0) {
@@ -213,10 +191,10 @@ public class ChapterService {
             // Delete the chapter
             chapterRepository.delete(chapter);
             log.info("Chapter '{}' (ID: {}) and its {} lesson(s) deleted successfully", chapterTitle, deleteChapterRequest.getChapterId(), lessonCount);
-            
+
             // Reorder remaining chapters in the same course
             reorderChaptersAfterDeletion(deleteChapterRequest.getCourseId(), deletedOrderIndex);
-            
+
         } catch (OptimisticLockingFailureException e) {
             log.warn("Concurrency conflict while deleting chapter with ID: {}. It may have been modified or deleted by another user.",
                     deleteChapterRequest.getChapterId(), e);
@@ -266,6 +244,7 @@ public class ChapterService {
 
             // Normalize title
             lesson.setTitle(lessonReq.getTitle().trim());
+            lesson.setChapter(chapter);
 
             // Use helper method to maintain bidirectional relationship
             chapter.addLesson(lesson);
@@ -290,12 +269,12 @@ public class ChapterService {
 
         Lesson newLesson = lessonMapper.toEntity(request);
 
-            // Calculate order index from current chapter lessons
-            int nextOrder = chapter.getLessons().stream()
-                    .mapToInt(Lesson::getOrderIndex)
-                    .max()
-                    .orElse(0) + 1;
-            newLesson.setOrderIndex(nextOrder);
+        // Calculate order index from current chapter lessons
+        int nextOrder = chapter.getLessons().stream()
+                .mapToInt(Lesson::getOrderIndex)
+                .max()
+                .orElse(0) + 1;
+        newLesson.setOrderIndex(nextOrder);
 
         return newLesson;
     }
@@ -304,14 +283,14 @@ public class ChapterService {
         log.info("Reordering chapters in course {} after deletion at order {}", courseId, deletedOrderIndex);
 
         var chaptersToReorder = chapterRepository.findByCourseIdAndOrderIndexGreaterThanOrderByOrderIndexAsc(courseId, deletedOrderIndex);
-        
+
         if (!chaptersToReorder.isEmpty()) {
             chaptersToReorder.forEach(ch -> {
                 Integer oldOrder = ch.getOrderIndex();
                 ch.setOrderIndex(oldOrder - 1);
                 log.debug("Chapter '{}' order updated from {} to {}", ch.getTitle(), oldOrder, ch.getOrderIndex());
             });
-            
+
             chapterRepository.saveAll(chaptersToReorder);
             log.info("Successfully reordered {} chapter(s) in course {}", chaptersToReorder.size(), courseId);
         } else {
