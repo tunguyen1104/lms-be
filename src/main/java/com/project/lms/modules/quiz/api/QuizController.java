@@ -18,11 +18,14 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/quizzes")
@@ -67,24 +70,30 @@ public class QuizController {
         );
     }
 
-    @Operation(summary = "Get quizzes by course", description = "Get all quizzes for a specific course with pagination and optional filters (lessonId, title, quizType)")
-    @GetMapping("/course/{courseId}")
-    public ResponseEntity<?> getQuizzesByCourse(
-            @PathVariable @NotNull Long courseId,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) Long lessonId,
+    @Operation(
+            summary = "Search quizzes with role-based filtering",
+            description = "Search quizzes with dynamic filters. STUDENT: auto-filtered by enrolled courses and active quizzes only. TEACHER/ADMIN: can filter by all criteria including status."
+    )
+    @GetMapping("/search")
+    public ResponseEntity<?> searchQuizzes(
+            @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) String title,
-            @RequestParam(required = false) QuizType quizType) {
-        log.info("Request to get quizzes for course: {} with lessonId filter: {}", courseId, lessonId);
+            @RequestParam(required = false) QuizType quizType,
+            @RequestParam(required = false) Boolean isActive,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        
+        log.info("Request to search quizzes with filters");
 
-        var quizPage = quizService.getQuizzesByCourse(courseId, page, size, lessonId, quizType, title);
+        var quizPage = quizService.searchQuizzes(courseId, title, quizType, isActive, startDate, endDate, page, size);
 
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
                         .data(quizPage)
-                        .message("Quizzes retrieved successfully")
+                        .message("Quizzes searched successfully")
                         .build()
         );
     }
