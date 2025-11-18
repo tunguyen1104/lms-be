@@ -104,6 +104,11 @@ public class FileService {
         FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
         this.checkPermission(fileManagement);
 
+        String avatarFolder = applicationProperties.getFile().getStorage().getAvatarFolder();
+        if (fileManagement.getPath().contains(avatarFolder)) {
+            userService.clearUserAvatar(fileManagement.getUploadedBy().getId());
+        }
+
         s3Service.deleteFile(fileManagement.getPath());
 
         String avatarFolder = applicationProperties.getFile().getStorage().getAvatarFolder();
