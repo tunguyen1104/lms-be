@@ -33,7 +33,7 @@ public class S3Service {
     ApplicationProperties applicationProperties;
 
     // Image validation constants
-    public final long MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
+    public final long MAX_IMAGE_SIZE = 5 * 1024 * 1024;
     public final String[] ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/gif"};
     
     // Video validation constants
@@ -74,7 +74,6 @@ public class S3Service {
             log.info("Successfully uploaded {} for user {} to S3: {}", fileType.name(), userId, fileUrl);
 
             return FileManagement.builder()
-                    .id(UUID.randomUUID().toString())
                     .name(fileName)
                     .url(fileUrl)
                     .size(file.getSize())
