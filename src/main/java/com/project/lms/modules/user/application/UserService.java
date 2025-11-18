@@ -73,6 +73,13 @@ public class UserService implements UserDetailsService {
         log.info("✅ User avatar updated: userId={}, newAvatarUrl={}", id, avatarUrl);
     }
 
+    public void clearUserAvatar(Long userId) {
+        User user = findByIdOrThrow(userId);
+        user.setAvatarUrl(null);
+        userRepository.save(user);
+        log.info("✅ User avatar cleared: userId={}", userId);
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     public void enableAccount(Long id) {
         User user = userRepository.findById(id)

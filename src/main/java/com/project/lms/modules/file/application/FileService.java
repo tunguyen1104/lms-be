@@ -37,6 +37,16 @@ public class FileService {
         User user = authenticationFacade.getAuthenticatedUser();
         log.info("Request to upload avatar for user ID: {}", user.getId());
 
+        // Delete old avatar if exists
+        if (user.getAvatarUrl() != null && !user.getAvatarUrl().isEmpty()) {
+            try {
+                log.info("Deleting old avatar for user ID: {}", user.getId());
+                this.deleteFile(user.getAvatarUrl(), true);
+            } catch (AppException e) {
+                log.warn("Failed to delete old avatar, continuing with upload: {}", e.getMessage());
+            }
+        }
+
         FileResponse file = this.uploadFile(uploadFile, user, applicationProperties.getFile().getStorage().getAvatarFolder(), FileType.IMAGE);
         // Update user's avatar URL in database
         userService.updateUserAvatar(user.getId(), file.getUrl());
@@ -82,6 +92,11 @@ public class FileService {
     public void deleteFile(String fileUrl, boolean deleteFileManagement) {
         FileManagement fileManagement = fileRepository.findByUrl(fileUrl).orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
         this.checkPermission(fileManagement);
+
+        String avatarFolder = applicationProperties.getFile().getStorage().getAvatarFolder();
+        if (fileManagement.getPath().contains(avatarFolder)) {
+            userService.clearUserAvatar(fileManagement.getUploadedBy().getId());
+        }
 
         s3Service.deleteFile(fileManagement.getPath());
         if (deleteFileManagement) {fileRepository.delete(fileManagement);}
