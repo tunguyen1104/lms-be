@@ -98,7 +98,7 @@ public class FileService {
 
         String avatarFolder = applicationProperties.getFile().getStorage().getAvatarFolder();
         String filePath = fileManagement.getPath();
-        if (filePath != null && filePath.startsWith(avatarFolder)) {
+        if (filePath != null && filePath.contains(avatarFolder)) {
             userService.clearUserAvatar(fileManagement.getUploadedBy().getId());
         }
 
