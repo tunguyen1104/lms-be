@@ -309,25 +309,39 @@ public class ChapterService {
             return result;
         }
 
-        // Get existing chapter titles for duplicate checking
-        Set<String> existingChapterTitles = course.getChapters().stream()
-                .map(c -> c.getTitle().trim().toLowerCase())
-                .collect(HashSet::new, Set::add, Set::addAll);
+        Map<String, Long> existingTitleToIdMap = course.getChapters()
+                .stream()
+                .collect(Collectors.toMap(
+                        c -> c.getTitle().trim().toLowerCase(),
+                        Chapter::getId
+                ));
 
         // Track titles in current request
-        Set<String> requestChapterTitles = new HashSet<>();
+        Set<String> currentBatchTitles = new HashSet<>();
 
         for (int i = 0; i < requests.size(); i++) {
-            ChapterWithLessonsRequest chapterReq = requests.get(i);
+            var req = requests.get(i);
             String chapterIndex = String.format("chapters[%d]", i);
 
-            validateChapter(
-                    chapterReq,
-                    chapterIndex,
-                    existingChapterTitles,
-                    requestChapterTitles,
-                    result
-            );
+            if (req.getTitle() == null || req.getTitle().trim().isEmpty()) {
+                result.addError(chapterIndex + ".title", "Title is required");
+                continue;
+            }
+            String normalizedTitle = req.getTitle().trim().toLowerCase();
+            if (existingTitleToIdMap.containsKey(normalizedTitle)) {
+                Long existingOwnershipId = existingTitleToIdMap.get(normalizedTitle);
+
+                boolean isNewChapter = req.getId() == null;
+                boolean isDifferentChapter = !isNewChapter && !req.getId().equals(existingOwnershipId);
+
+                if (isNewChapter || isDifferentChapter) {
+                    result.addError(chapterIndex + ".title", "Chapter title already exists in this course");
+                }
+            }
+            if (currentBatchTitles.contains(normalizedTitle)) {
+                result.addError(chapterIndex + ".title", "Duplicate chapter title in request payload");
+            }
+            currentBatchTitles.add(normalizedTitle);
         }
 
         return result;

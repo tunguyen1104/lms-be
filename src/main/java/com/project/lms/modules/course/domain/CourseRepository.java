@@ -62,4 +62,6 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     @Query("SELECT c FROM Course c LEFT JOIN FETCH c.chapters WHERE c.id = :id")
     Optional<Course> findByIdWithChapters(@Param("id") Long id);
+
+    Optional<Course> findByTeacherIdAndStatus(Long teacherId, CourseStatus status);
 }

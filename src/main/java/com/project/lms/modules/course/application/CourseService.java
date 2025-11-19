@@ -248,6 +248,15 @@ public class CourseService {
                 .build();
     }
 
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public List<CourseTitleResponse> getCoursesToSelect(Long teacherId) {
+        var courses = courseRepository.findByTeacherIdAndStatus(teacherId, CourseStatus.PUBLISHED);
+
+        return courses.stream()
+                .map(courseMapper::toCourseByTitleResponse)
+                .collect(Collectors.toList());
+    }
+
     /**
      * Reorder entire Table of Contents (chapters and lessons) for a course
      * This allows drag-and-drop reordering from frontend

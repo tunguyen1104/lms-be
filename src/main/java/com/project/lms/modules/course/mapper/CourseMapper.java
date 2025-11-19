@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 
 @Mapper(componentModel = "spring", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface CourseMapper {
-    
+
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "title", source = "title")
     @Mapping(target = "description", source = "description")
@@ -31,7 +31,7 @@ public interface CourseMapper {
     @Mapping(target = "price", source = "price")
     @Mapping(target = "status", source = "status")
     void updateEntityFromRequest(CourseUpdateRequest request, @MappingTarget Course course);
-    
+
     // Helper method to map categories to category responses
     @Named("categoriesToCategoryResponses")
     default Set<CategoryResponsePreview> mapCategoriesToResponses(Set<Category> categories) {
@@ -54,4 +54,6 @@ public interface CourseMapper {
                 .color(category.getColor())
                 .build();
     }
+
+    CourseTitleResponse toCourseByTitleResponse(Course course);
 }
