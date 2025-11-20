@@ -1,6 +1,5 @@
 package com.project.lms.modules.course.domain;
 
-import com.project.lms.modules.course.api.dto.LessonRequest;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
