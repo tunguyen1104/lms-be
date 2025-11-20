@@ -46,4 +46,11 @@ public class GlobalExceptionHandler {
         apiResponse.setMessage("Resource Not Found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(apiResponse);
     }
+
+    @ExceptionHandler(BatchValidationException.class)
+    public ResponseEntity<?> handleBatchValidationException(BatchValidationException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ex.getErrorResponse());
+    }
 }
