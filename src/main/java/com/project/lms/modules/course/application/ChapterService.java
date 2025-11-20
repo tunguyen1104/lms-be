@@ -137,8 +137,7 @@ public class ChapterService {
                     existingLessonsMap.remove(lessonReq.getId());
                 } else {
                     // Create new lesson
-                    Lesson newLesson = createNewLesson(lessonReq, chapter, chapter.getId());
-                    chapter.addLesson(newLesson);
+                    createLessonsForChapter(chapter, request.getLessons());
                 }
             }
         }
@@ -248,6 +247,7 @@ public class ChapterService {
 
             // Use helper method to maintain bidirectional relationship
             chapter.addLesson(lesson);
+            lessonRepository.save(lesson);
         }
     }
 

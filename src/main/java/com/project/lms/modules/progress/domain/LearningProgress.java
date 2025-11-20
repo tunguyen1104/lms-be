@@ -2,7 +2,6 @@ package com.project.lms.modules.progress.domain;
 
 import com.project.lms.modules.course.domain.Lesson;
 import com.project.lms.modules.enrollment.domain.Enrollment;
-import com.project.lms.modules.user.domain.User;
 import com.project.lms.shared.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
