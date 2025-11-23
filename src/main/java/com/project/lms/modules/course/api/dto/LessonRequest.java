@@ -2,13 +2,15 @@ package com.project.lms.modules.course.api.dto;
 
 import com.project.lms.modules.course.domain.Lesson;
 import jakarta.validation.constraints.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.io.Serializable;
 
 @Getter
 @Setter
 public class LessonRequest implements Serializable {
+    private Long id;
 
     @NotBlank(message = "Lesson title is required")
     @Size(min = 3, max = 200, message = "Lesson title must be between 3 and 200 characters")
@@ -29,4 +31,6 @@ public class LessonRequest implements Serializable {
 
     @Size(max = 500, message = "Video URL cannot exceed 500 characters")
     private String videoUrl;
+
+    private Integer orderIndex;
 }

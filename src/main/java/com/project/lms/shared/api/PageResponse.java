@@ -11,5 +11,6 @@ public class PageResponse<T> implements Serializable {
     private int pageNumber;
     private int pageSize;
     private int totalPage;
+    private long totalElements;
     private T items;
 }

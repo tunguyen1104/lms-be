@@ -65,6 +65,12 @@ public enum ErrorCode {
     CONFLICT(6006, "Lesson has been modified by another operation. Please retry your request.", HttpStatus.CONFLICT),
     LESSON_CONTENT_REQUIRED(6007, "Content is required for MARKDOWN type lessons", HttpStatus.BAD_REQUEST),
     INVALID_YOUTUBE_URL(6008, "Invalid YouTube URL format", HttpStatus.BAD_REQUEST),
+    VIDEO_FILE_REQUIRED(6009, "Missing Video file", HttpStatus.BAD_REQUEST),
+    YOUTUBE_URL_REQUIRED(6010, "Missing YouTube URL", HttpStatus.BAD_REQUEST),
+    CONTENT_REQUIRED(6011, "Missing Content", HttpStatus.BAD_REQUEST),
+    LESSON_TYPE_REQUIRED(6012, "Lesson type is required", HttpStatus.BAD_REQUEST),
+    VIDEO_FILE_TOO_LARGE(6013, "Video file size exceeds the maximum allowed limit", HttpStatus.BAD_REQUEST),
+    INVALID_VIDEO_FORMAT(6014, "Invalid video file format", HttpStatus.BAD_REQUEST),
 
     // Enrollment errors:
     ENROLLMENT_NOT_FOUND(8001, "Enrollment Not Found", HttpStatus.NOT_FOUND),

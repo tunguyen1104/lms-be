@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -36,5 +37,20 @@ public class GlobalExceptionHandler {
         apiResponse.setStatus(ApiResponse.Status.ERROR);
         apiResponse.setMessage("Validation Failed");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiResponse);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<?>> handleNoResourceFoundException(NoResourceFoundException ex) {
+        ApiResponse<?> apiResponse = new ApiResponse<>();
+        apiResponse.setStatus(ApiResponse.Status.ERROR);
+        apiResponse.setMessage("Resource Not Found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(apiResponse);
+    }
+
+    @ExceptionHandler(BatchValidationException.class)
+    public ResponseEntity<?> handleBatchValidationException(BatchValidationException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ex.getErrorResponse());
     }
 }

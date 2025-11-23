@@ -2,12 +2,14 @@ package com.project.lms.modules.course.application;
 
 import com.project.lms.modules.course.api.dto.*;
 import com.project.lms.modules.course.domain.*;
+import com.project.lms.modules.course.mapper.ChapterMapper;
 import com.project.lms.modules.course.mapper.CourseMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.file.application.FileService;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRepository;
 import com.project.lms.modules.user.domain.UserRole;
+import com.project.lms.shared.api.PageResponse;
 import com.project.lms.shared.constants.ErrorCode;
 import com.project.lms.shared.enums.DefaultUrl;
 import com.project.lms.shared.exceptions.AppException;
@@ -25,10 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,6 +45,7 @@ public class CourseService {
     AuthenticationFacade authenticationFacade;
     FileService fileService;
     LessonService lessonService;
+    ChapterMapper chapterMapper;
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     @Transactional
@@ -164,18 +164,28 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CourseResponse> searchCourses(String keyword, CourseStatus status, Difficulty difficulty, Long teacherId, Long categoryId, int pageNumber, int pageSize) {
+    public PageResponse<List<CourseResponse>> searchCourses(String keyword, CourseStatus status, Difficulty difficulty, Long teacherId, Long categoryId, int pageNumber, int pageSize) {
         log.info("Searching courses with keyword: {}, status: {}, difficulty: {}, teacherId: {}", keyword, status, difficulty, teacherId);
 
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
         Page<Course> coursePage;
         User user = authenticationFacade.getAuthenticatedUser();
-        if(user.getRole().getName().equals(UserRole.ADMIN.name())) {
+        if (user.getRole().getName().equals(UserRole.ADMIN.name())) {
             coursePage = courseRepository.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageable);
         } else {
-            coursePage = courseRepository.searchCourses(keyword, CourseStatus.PUBLISHED, difficulty, teacherId, categoryId, pageable);
+            coursePage = courseRepository.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageable);
         }
-        return coursePage.map(courseMapper::toResponse);
+        List<CourseResponse> courseResponses = coursePage.getContent()
+                .stream()
+                .map(courseMapper::toResponse)
+                .toList();
+        return PageResponse.<List<CourseResponse>>builder()
+                .pageNumber(coursePage.getNumber() + 1) // convert back to 1-based
+                .pageSize(coursePage.getSize())
+                .totalPage(coursePage.getTotalPages())
+                .totalElements(coursePage.getTotalElements())
+                .items(courseResponses)
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -210,7 +220,7 @@ public class CourseService {
         Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
         Page<Course> coursePage;
 
-        if(user.getRole().getName().equals(UserRole.TEACHER.name())) {
+        if (user.getRole().getName().equals(UserRole.TEACHER.name())) {
             coursePage = courseRepository.findByTeacherId(user.getId(), pageable);
             log.info("Retrieved {} courses for teacher {}", coursePage.getTotalElements(), user.getId());
         } else {
@@ -220,7 +230,7 @@ public class CourseService {
 
         return coursePage.map(courseMapper::toResponse);
     }
-    
+
     /**
      * Reorder entire Table of Contents (chapters and lessons) for a course
      * This allows drag-and-drop reordering from frontend
@@ -230,55 +240,55 @@ public class CourseService {
     @Transactional
     public void reorderTableOfContents(Long courseId, ReorderTableOfContentsRequest request) {
         log.info("Reordering table of contents for course: {}", courseId);
-        
+
         // Verify course exists and user has permission
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
         this.checkCoursePermission(course);
-        
+
         // Extract all chapter IDs and lesson IDs from request
         Set<Long> chapterIds = request.getChapters().stream()
                 .map(ReorderTableOfContentsRequest.ChapterOrder::getChapterId)
                 .collect(Collectors.toSet());
-        
+
         Set<Long> lessonIds = request.getChapters().stream()
                 .filter(ch -> ch.getLessons() != null && !ch.getLessons().isEmpty())
                 .flatMap(ch -> ch.getLessons().stream())
                 .map(ReorderTableOfContentsRequest.LessonOrder::getLessonId)
                 .collect(Collectors.toSet());
-        
+
         // Batch load all chapters at once
         List<Chapter> chapters = chapterRepository.findAllByIdWithCourse(chapterIds);
-        
+
         // Validate all chapters exist
         if (chapters.size() != chapterIds.size()) {
             throw new AppException(ErrorCode.CHAPTER_NOT_FOUND);
         }
-        
+
         // Create chapter ID
         var chapterMap = chapters.stream()
                 .collect(Collectors.toMap(Chapter::getId, ch -> ch));
-        
+
         // Validate all chapters belong to the course
         for (Chapter chapter : chapters) {
             if (!chapter.getCourse().getId().equals(courseId)) {
                 throw new AppException(ErrorCode.CHAPTER_ACCESS_DENIED);
             }
         }
-        
+
         // Batch load all lessons at once
-        List<Lesson> lessons = lessonIds.isEmpty() ? 
+        List<Lesson> lessons = lessonIds.isEmpty() ?
                 List.of() : lessonRepository.findAllByIdWithChapter(lessonIds);
-        
+
         // Validate all lessons exist
         if (!lessonIds.isEmpty() && lessons.size() != lessonIds.size()) {
             throw new AppException(ErrorCode.LESSON_NOT_FOUND);
         }
-        
+
         // Create lesson ID
         var lessonMap = lessons.stream()
                 .collect(Collectors.toMap(Lesson::getId, l -> l));
-        
+
         // Validate all lessons belong to their respective chapters
         for (ReorderTableOfContentsRequest.ChapterOrder chapterOrder : request.getChapters()) {
             if (chapterOrder.getLessons() != null && !chapterOrder.getLessons().isEmpty()) {
@@ -290,7 +300,7 @@ public class CourseService {
                 }
             }
         }
-        
+
         // Update chapter order indexes in memory
         for (ReorderTableOfContentsRequest.ChapterOrder chapterOrder : request.getChapters()) {
             Chapter chapter = chapterMap.get(chapterOrder.getChapterId());
@@ -298,7 +308,7 @@ public class CourseService {
                 chapter.setOrderIndex(chapterOrder.getOrderIndex());
             }
         }
-        
+
         // Update lesson order indexes in memory
         for (ReorderTableOfContentsRequest.ChapterOrder chapterOrder : request.getChapters()) {
             if (chapterOrder.getLessons() != null && !chapterOrder.getLessons().isEmpty()) {
@@ -316,7 +326,7 @@ public class CourseService {
         if (!lessons.isEmpty()) {
             lessonRepository.saveAll(lessons);
         }
-        
+
         log.info("Successfully reordered {} chapter(s) and {} lesson(s) for course {}",
                 chapters.size(), lessons.size(), courseId);
     }
@@ -324,13 +334,13 @@ public class CourseService {
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     @Transactional
     public TableOfContentsResponse createCourseWithContent(CourseWithContentRequest request, MultipartFile thumbnailFile) {
-        
+
         log.info("Creating complete course with content: {}", request.getCourse().getTitle());
 
         // Create the base course using existing createCourse logic
         CourseResponse courseResponse = createCourse(request.getCourse(), thumbnailFile);
         log.info("Base course created with ID: {}", courseResponse.getId());
-        
+
         // Early return if no chapters provided
         if (request.getChapters() == null || request.getChapters().isEmpty()) {
             log.info("No chapters provided, returning course without content");
@@ -342,16 +352,16 @@ public class CourseService {
         }
 
         List<Chapter> chapters = new ArrayList<>();
-        List<CourseWithContentRequest.ChapterWithLessonsRequest> chapterRequests = request.getChapters();
-        
+        List<ChapterWithLessonsRequest> chapterRequests = request.getChapters();
+
         // Get course entity once
         Course course = courseRepository.findById(courseResponse.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
-        
+
         // Pre-calculate chapter order indexes (0, 1, 2, ...)
         for (int i = 0; i < chapterRequests.size(); i++) {
-            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(i);
-            
+            ChapterWithLessonsRequest chapterReq = chapterRequests.get(i);
+
             // Validate chapter title uniqueness
             if (chapterRepository.existsByTitleAndCourse_Id(chapterReq.getTitle(), course.getId())) {
                 throw new AppException(ErrorCode.CHAPTER_TITLE_EXISTED);
@@ -364,33 +374,33 @@ public class CourseService {
                     .build();
             chapters.add(chapter);
         }
-        
+
         // Batch save all chapters
         List<Chapter> savedChapters = chapterRepository.saveAll(chapters);
         log.info("Batch created {} chapters for course {}", savedChapters.size(), courseResponse.getId());
-        
+
         // Batch create all lessons at once
         List<Lesson> allLessons = new ArrayList<>();
-        
+
         for (int chapterIndex = 0; chapterIndex < savedChapters.size(); chapterIndex++) {
             Chapter savedChapter = savedChapters.get(chapterIndex);
-            CourseWithContentRequest.ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
-            
+            ChapterWithLessonsRequest chapterReq = chapterRequests.get(chapterIndex);
+
             if (chapterReq.getLessons() != null && !chapterReq.getLessons().isEmpty()) {
                 List<LessonRequest> lessonRequests = chapterReq.getLessons();
-                
+
                 // Pre-calculate lesson order indexes within this chapter
                 for (int lessonIndex = 0; lessonIndex < lessonRequests.size(); lessonIndex++) {
                     LessonRequest lessonReq = lessonRequests.get(lessonIndex);
-                    
+
                     // Validate lesson title uniqueness within chapter
                     if (lessonRepository.existsByTitleAndChapter_Id(lessonReq.getTitle(), savedChapter.getId())) {
                         throw new AppException(ErrorCode.LESSON_TITLE_EXISTED);
                     }
-                    
+
                     // Validate lesson content based on type
                     lessonService.validateLessonContent(lessonReq, null);
-                    
+
                     // Create lesson entity
                     Lesson lesson = Lesson.builder()
                             .title(lessonReq.getTitle())
@@ -402,16 +412,16 @@ public class CourseService {
                             .chapter(savedChapter)
                             .orderIndex(lessonIndex)
                             .build();
-                    
+
                     allLessons.add(lesson);
                 }
             }
         }
-        
+
         // Batch save all lessons
         List<Lesson> savedLessons = allLessons.isEmpty() ? List.of() : lessonRepository.saveAll(allLessons);
         log.info("Batch created {} lessons for {} chapters", savedLessons.size(), savedChapters.size());
-        
+
         // Group saved lessons by chapter ID for efficient lookup
         var lessonsByChapterId = savedLessons.stream()
                 .collect(Collectors.groupingBy(
@@ -419,19 +429,19 @@ public class CourseService {
                         Collectors.collectingAndThen(
                                 Collectors.toList(),
                                 list -> {
-                                    list.sort((l1, l2) -> Integer.compare(l1.getOrderIndex(), l2.getOrderIndex()));
+                                    list.sort(Comparator.comparingInt(Lesson::getOrderIndex));
                                     return list;
                                 }
                         )
                 ));
-        
+
         // Build response structure
         List<TableOfContentsResponse.ChapterTableOfContents> chaptersResponse = new ArrayList<>();
-        
+
         for (Chapter savedChapter : savedChapters) {
             List<TableOfContentsResponse.LessonTableOfContents> lessonsResponse = new ArrayList<>();
             int chapterDuration = 0;
-            
+
             // Get lessons for this chapter from the grouped map
             List<Lesson> chapterLessons = lessonsByChapterId.getOrDefault(savedChapter.getId(), List.of());
             for (Lesson savedLesson : chapterLessons) {
@@ -442,10 +452,10 @@ public class CourseService {
                         .duration(savedLesson.getDuration())
                         .orderIndex(savedLesson.getOrderIndex())
                         .build());
-                
+
                 chapterDuration += savedLesson.getDuration();
             }
-            
+
             chaptersResponse.add(TableOfContentsResponse.ChapterTableOfContents.builder()
                     .id(savedChapter.getId())
                     .title(savedChapter.getTitle())
@@ -455,18 +465,35 @@ public class CourseService {
                     .totalDuration(chapterDuration)
                     .build());
         }
-        
+
         // Build final response
         TableOfContentsResponse response = TableOfContentsResponse.builder()
                 .courseResponse(courseResponse)
                 .enrolledCount(0L) // New course, no enrollments yet
                 .chapters(chaptersResponse)
                 .build();
-        
-        log.info("Successfully created course {} with {} chapters and {} lessons (optimized batch creation)", 
+
+        log.info("Successfully created course {} with {} chapters and {} lessons (optimized batch creation)",
                 courseResponse.getId(), savedChapters.size(), savedLessons.size());
-        
+
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChapterWithLessonsResponse> getCourseCurriculum(Long courseId) {
+        log.info("Retrieving curriculum for course: {}", courseId);
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        List<Chapter> chapters = chapterRepository.findAllByCourseIdWithLessonsOrderByOrderIndexAsc(courseId);
+
+        var curriculum = chapters.stream()
+                .map(chapterMapper::toChapterWithLessonsResponse)
+                .collect(Collectors.toList());
+
+        log.info("Curriculum retrieved with {} chapters for course {}", curriculum.size(), courseId);
+        return curriculum;
     }
 
 }
