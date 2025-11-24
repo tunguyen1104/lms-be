@@ -35,9 +35,9 @@ public class JwtTokenUtils {
         // For now, we'll use the same secret key for all token types
         // In production, you might want different keys for each type
         String secretKey = securityProperties.getJwt().getSecretKey();
-        this.accessTokenKey  = decodeKey(secretKey, TokenType.ACCESS_TOKEN);
+        this.accessTokenKey = decodeKey(secretKey, TokenType.ACCESS_TOKEN);
         this.refreshTokenKey = decodeKey(secretKey, REFRESH_TOKEN);
-        this.resetTokenKey   = decodeKey(secretKey, RESET_TOKEN);
+        this.resetTokenKey = decodeKey(secretKey, RESET_TOKEN);
     }
 
     private SecretKey decodeKey(String base64Key, TokenType type) {
@@ -74,12 +74,13 @@ public class JwtTokenUtils {
         try {
             long nowMillis = System.currentTimeMillis();
             SecurityProperties.Jwt jwtConfig = securityProperties.getJwt();
-            
+
             return Jwts.builder()
                     .claim("userId", user.getId())
                     .claim("username", user.getUsername())
                     .claim("email", user.getEmail())
                     .claim("fullName", user.getFullName())
+                    .claim("role", user.getRole().getName())
                     .subject(user.getEmail())
                     .issuer(jwtConfig.getIssuer())
                     .audience().add(jwtConfig.getAudience()).and()
@@ -111,7 +112,7 @@ public class JwtTokenUtils {
         return extractAllClaims(token, type).get("userId", Long.class);
     }
 
-    public String extractEmail(String token,  TokenType type) {
+    public String extractEmail(String token, TokenType type) {
         return extractAllClaims(token, type).getSubject();
     }
 
