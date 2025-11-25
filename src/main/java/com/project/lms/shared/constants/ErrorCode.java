@@ -50,11 +50,14 @@ public enum ErrorCode {
     COURSE_CANNOT_DELETE_PUBLISHED(4006, "Cannot delete published course with enrollments", HttpStatus.BAD_REQUEST),
     TEACHER_NOT_FOUND(4007, "Teacher not found", HttpStatus.NOT_FOUND),
     USER_NOT_ENROLLED(4008, "User is not enrolled in this course", HttpStatus.FORBIDDEN),
+    COURSE_MUST_HAVE_CHAPTERS(4009, "Course must have at least one chapter", HttpStatus.BAD_REQUEST),
+    COURSE_MUST_HAVE_LESSONS(4010, "Course must have at least one lesson", HttpStatus.BAD_REQUEST),
 
     // Chapter errors:
     CHAPTER_NOT_FOUND(5001, "Chapter Not Found", HttpStatus.NOT_FOUND),
     CHAPTER_TITLE_EXISTED(5002, "Chapter title already exists in this course", HttpStatus.BAD_REQUEST),
     CHAPTER_ACCESS_DENIED(5003, "Access denied to this chapter", HttpStatus.FORBIDDEN),
+    CHAPTER_MUST_HAVE_LESSONS(5004, "Chapter must have at least one lesson", HttpStatus.BAD_REQUEST),
 
     // Lesson errors:
     LESSON_NOT_FOUND(6001, "Lesson Not Found", HttpStatus.NOT_FOUND),

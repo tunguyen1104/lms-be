@@ -230,4 +230,15 @@ public class CourseController {
                         .data(response)
                         .build());
     }
+
+    @PutMapping("/published/{courseId}")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN') or hasRole('STUDENT')")
+    public ResponseEntity<?> publishedCourse(@PathVariable Long courseId) {
+        var response = courseService.publishedCourse(courseId);
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(response)
+                        .build());
+    }
 }

@@ -496,4 +496,52 @@ public class CourseService {
         return curriculum;
     }
 
+    @Transactional
+    public PublishedResponse publishedCourse(Long courseId) {
+        log.info("Publishing course: {}", courseId);
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        this.checkCoursePermission(course);
+
+        if (course.getStatus() == CourseStatus.PUBLISHED) {
+            log.warn("Course {} is already published", courseId);
+            return PublishedResponse.builder()
+                    .courseId(courseId)
+                    .courseStatus(course.getStatus())
+                    .message("Course is already published")
+                    .status(false)
+                    .build();
+        }
+
+//        // Additional validations before publishing
+//        if (course.getCategories() == null || course.getCategories().isEmpty()) {
+//            throw new AppException(ErrorCode.COURSE_MUST_HAVE_CATEGORY);
+//        }
+
+        List<Chapter> chapters = chapterRepository.findAllByCourseId(courseId);
+        if (chapters.isEmpty()) {
+            throw new AppException(ErrorCode.COURSE_MUST_HAVE_CHAPTERS);
+        }
+
+        for (Chapter chapter : chapters) {
+            List<Lesson> lessons = lessonRepository.findAllByChapterId(chapter.getId());
+            if (lessons.isEmpty()) {
+                throw new AppException(ErrorCode.CHAPTER_MUST_HAVE_LESSONS);
+            }
+        }
+
+        // All validations passed, publish the course
+        course.setStatus(CourseStatus.PUBLISHED);
+        courseRepository.save(course);
+
+        log.info("Course {} published successfully", courseId);
+        return PublishedResponse.builder()
+                .courseId(courseId)
+                .courseStatus(course.getStatus())
+                .status(true)
+                .message("Course published successfully")
+                .build();
+    }
 }
