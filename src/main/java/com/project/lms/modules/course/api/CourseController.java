@@ -62,6 +62,18 @@ public class CourseController {
         );
     }
 
+    @GetMapping("/{id}/details")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN') or hasRole('STUDENT')")
+    @Operation(summary = "Get course details", description = "Retrieve detailed information about a specific course by its ID")
+    public ResponseEntity<?> getCourseDetails(@PathVariable @NotNull Long id) {
+        log.info("Request to get course details: {}", id);
+        var courseDetail = courseService.getCourseDetail(id);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .status(ApiResponse.Status.SUCCESS)
+                .data(courseDetail)
+                .build());
+    }
+
     @Operation(summary = "Create new course", description = "Create a new course (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

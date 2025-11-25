@@ -5,6 +5,7 @@ import com.project.lms.modules.course.domain.*;
 import com.project.lms.modules.course.mapper.ChapterMapper;
 import com.project.lms.modules.course.mapper.CourseMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
+import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.file.application.FileService;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRepository;
@@ -46,6 +47,7 @@ public class CourseService {
     FileService fileService;
     LessonService lessonService;
     ChapterMapper chapterMapper;
+    EnrollmentRepository enrollmentRepository;
 
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     @Transactional
@@ -542,6 +544,73 @@ public class CourseService {
                 .courseStatus(course.getStatus())
                 .status(true)
                 .message("Course published successfully")
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public CourseDetailResponse getCourseDetail(Long courseId) {
+        log.info("Retrieving detailed information for course: {}", courseId);
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        var teacher = userRepository.findById(course.getTeacherId())
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+
+        InstructorResponse instructorResponse = InstructorResponse.builder()
+                .name(teacher.getFullName())
+                .courses(courseRepository.countByTeacherId(teacher.getId()))
+                .bio(teacher.getBio())
+                .avatarUrl(teacher.getAvatarUrl() != null ? teacher.getAvatarUrl() : DefaultUrl.DEFAULT_URL.getURL())
+                .build();
+
+        List<Chapter> chapters = chapterRepository.findAllByCourseIdWithLessonsOrderByOrderIndexAsc(courseId);
+
+        var chapterDetails = chapters.stream()
+                .map(this::toChapterDetailResponse)
+                .collect(Collectors.toList());
+
+        CourseDetailResponse response = CourseDetailResponse.builder()
+                .id(course.getId())
+                .title(course.getTitle())
+                .description(course.getDescription())
+                .difficulty(course.getDifficulty().name())
+                .thumbnailUrl(course.getThumbnailUrl() != null ? course.getThumbnailUrl() : DefaultUrl.COURSE_THUMBNAIL.getURL())
+                .price(course.getPrice())
+                .rating(course.getRating())
+                .students(enrollmentRepository.countByCourseIdAndEnrollmentStatus(courseId, Enrollment.Status.APPROVED))
+                .chapters(chapterDetails)
+                .instructor(instructorResponse)
+                .build();
+
+        log.info("Detailed information retrieved for course: {}", courseId);
+        return response;
+    }
+
+    private ChapterDetailResponse toChapterDetailResponse(Chapter chapter) {
+        var lessonDetails = chapter.getLessons().stream()
+                .sorted(Comparator.comparingInt(Lesson::getOrderIndex))
+                .map(this::toLessonPreview)
+                .collect(Collectors.toList());
+
+        Long durations = chapter.getLessons().stream()
+                .mapToLong(Lesson::getDuration)
+                .sum();
+
+        return ChapterDetailResponse.builder()
+                .title(chapter.getTitle())
+                .lectures(lessonDetails.size())
+                .durationInMinutes(durations)
+                .lessons(lessonDetails)
+                .build();
+    }
+
+    private LessonPreview toLessonPreview(Lesson lesson) {
+        return LessonPreview.builder()
+                .title(lesson.getTitle())
+                .type(lesson.getType().toString())
+                .durationInMinutes(lesson.getDuration())
+                .isFree(false)
                 .build();
     }
 }
