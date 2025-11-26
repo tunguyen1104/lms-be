@@ -48,15 +48,13 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     @Query("SELECT DISTINCT c FROM Course c " +
             "LEFT JOIN FETCH c.categories " +
-            "LEFT JOIN FETCH c.chapters ch " +
-            "LEFT JOIN FETCH ch.lessons l " +
+            "LEFT JOIN FETCH c.chapters " +
             "WHERE c.id = :courseId AND c.status = :status")
     Optional<Course> findCourseStatusByIdWithFullHierarchy(@Param("courseId") Long courseId, @Param("status") CourseStatus status);
 
     @Query("SELECT DISTINCT c FROM Course c " +
             "LEFT JOIN FETCH c.categories " +
-            "LEFT JOIN FETCH c.chapters ch " +
-            "LEFT JOIN FETCH ch.lessons l " +
+            "LEFT JOIN FETCH c.chapters " +
             "WHERE c.id = :courseId")
     Optional<Course> findByIdWithFullHierarchy(@Param("courseId") Long courseId);
 

@@ -68,7 +68,9 @@ public class LessonService {
         Lesson savedLesson = lessonRepository.save(lesson);
 
         log.info("Lesson created successfully with ID: {}", savedLesson.getId());
-        return lessonMapper.toResponse(savedLesson);
+        LessonResponse response = lessonMapper.toResponse(savedLesson);
+        response.setMaterials(getLessonMaterials(savedLesson.getId()));
+        return response;
     }
 
     @Transactional
@@ -109,7 +111,9 @@ public class LessonService {
         Lesson updatedLesson = lessonRepository.save(existingLesson);
 
         log.info("Lesson updated successfully: {}", id);
-        return lessonMapper.toResponse(updatedLesson);
+        LessonResponse response = lessonMapper.toResponse(updatedLesson);
+        response.setMaterials(getLessonMaterials(updatedLesson.getId()));
+        return response;
     }
 
     public void validateLessonContent(LessonRequest lessonRequest, MultipartFile videoFile) {
@@ -288,6 +292,22 @@ public class LessonService {
         lessonRepository.save(lesson);
 
         log.info("Video deleted successfully for lesson ID: {}", lessonId);
+    }
+
+    public LessonResponse getLessonById(Long lessonId) {
+        log.info("Fetching lesson details for ID: {}", lessonId);
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        LessonResponse lessonResponse = lessonMapper.toResponse(lesson);
+        
+        // Fetch and attach materials
+        List<FileResponse> materials = getLessonMaterials(lessonId);
+        lessonResponse.setMaterials(materials);
+        
+        log.info("Lesson details fetched successfully for ID: {} with {} material(s)", lessonId, materials.size());
+        return lessonResponse;
     }
 
     public List<FileResponse> getLessonMaterials(Long lessonId) {

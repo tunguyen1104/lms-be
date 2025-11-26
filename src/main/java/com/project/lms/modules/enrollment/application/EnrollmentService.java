@@ -151,11 +151,11 @@ public class EnrollmentService {
         enrollment.setStatus(request.getStatus());
         Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
 
-        // Initialize progress tracking when enrollment is approved
-        if (request.getStatus() == Enrollment.Status.APPROVED) {
-            log.info("Initializing progress tracking for approved enrollment: {}", enrollmentId);
-            learningProgressService.initializeProgressForEnrollment(enrollmentId);
-        }
+//        Initialize progress tracking when enrollment is approved
+//        if (request.getStatus() == Enrollment.Status.APPROVED) {
+//            log.info("Initializing progress tracking for approved enrollment: {}", enrollmentId);
+//            learningProgressService.initializeProgressForEnrollment(enrollmentId);
+//        }
 
         String action = request.getStatus() == Enrollment.Status.APPROVED ? "approved" : "rejected";
         log.info("Enrollment processed successfully. [enrollmentId={}, studentId={}, newStatus={}]",
@@ -183,10 +183,12 @@ public class EnrollmentService {
             }
         }
 
+        String searchName = (studentName == null || studentName.trim().isEmpty()) ? "" : studentName;
+
         int pageNumber = page > 0 ? page - 1 : 0;
         Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").descending());
 
-        Page<Enrollment> enrollmentPage = enrollmentRepository.searchEnrollments(status, courseId, studentName, pageable);
+        Page<Enrollment> enrollmentPage = enrollmentRepository.searchEnrollments(status, courseId, searchName, pageable);
 
         log.info("Found {} enrollment(s) matching the criteria", enrollmentPage.getTotalElements());
         return enrollmentPage.map(enrollmentMapper::toEnrollmentResponse);

@@ -62,13 +62,21 @@ public class CourseNavigationService {
         if (accessLevel == AccessLevelEnum.NO_ACCESS) {
             log.warn("User {} has no access to course {}", currentUser.getId(), courseId);
             throw new AppException(ErrorCode.FORBIDDEN);
-        } else if(accessLevel == AccessLevelEnum.FULL_ACCESS) {
+        }
+        
+        // Fetch course with chapters (first query)
+        if (accessLevel == AccessLevelEnum.FULL_ACCESS) {
             course = courseRepository.findByIdWithFullHierarchy(courseId)
                     .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
         } else {
             course = courseRepository.findCourseStatusByIdWithFullHierarchy(courseId, CourseStatus.PUBLISHED)
                     .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
         }
+
+        // Fetch lessons for all chapters (second query to avoid MultipleBagFetchException)
+        List<Chapter> chaptersWithLessons = chapterRepository.findAllByCourseIdWithLessonsOrderByOrderIndexAsc(courseId);
+        course.setChapters(chaptersWithLessons);
+        
         return buildTableOfContents(course, accessLevel);
     }
 
@@ -141,7 +149,7 @@ public class CourseNavigationService {
                 .mapToInt(Lesson::getDuration)
                 .sum();
 
-        List<TableOfContentsResponse.LessonTableOfContents> lessonTOCs = lessons.stream()
+        List<LessonResponse> lessonTOCs = lessons.stream()
                 .map(this::buildLessonTableOfContents)
                 .collect(Collectors.toList());
 
@@ -155,13 +163,18 @@ public class CourseNavigationService {
                 .build();
     }
 
-    private TableOfContentsResponse.LessonTableOfContents buildLessonTableOfContents(Lesson lesson) {
-        return TableOfContentsResponse.LessonTableOfContents.builder()
+    private LessonResponse buildLessonTableOfContents(Lesson lesson) {
+        return LessonResponse.builder()
                 .id(lesson.getId())
                 .title(lesson.getTitle())
                 .type(lesson.getType())
+                .description(lesson.getDescription())
+                .videoUrl(lesson.getVideoUrl())
                 .orderIndex(lesson.getOrderIndex())
+                .content(lesson.getContent())
                 .duration(lesson.getDuration())
+                .createdAt(lesson.getCreatedAt())
+                .updatedAt(lesson.getUpdatedAt())
                 .build();
     }
 

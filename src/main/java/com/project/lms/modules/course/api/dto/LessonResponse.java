@@ -1,10 +1,12 @@
 package com.project.lms.modules.course.api.dto;
 
 import com.project.lms.modules.course.domain.Lesson;
+import com.project.lms.modules.file.api.dto.FileResponse;
 import lombok.*;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -23,4 +25,6 @@ public class LessonResponse implements Serializable {
     private int orderIndex;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    List<FileResponse> materials;
 }

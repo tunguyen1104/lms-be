@@ -33,6 +33,22 @@ public class LessonController {
     
     LessonService lessonService;
     
+    @Operation(summary = "Get lesson by ID", description = "Get detailed information about a specific lesson")
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getLessonById(@PathVariable @NotNull Long id) {
+        log.info("Request to get lesson details for ID: {}", id);
+        
+        var lesson = lessonService.getLessonById(id);
+        
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(lesson)
+                        .message("Lesson retrieved successfully")
+                        .build()
+        );
+    }
+    
     @Operation(summary = "Create new lesson", description = "Create a new lesson for a chapter (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @PostMapping(value = "/{chapterId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

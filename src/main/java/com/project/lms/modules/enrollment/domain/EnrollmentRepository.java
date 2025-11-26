@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
@@ -76,6 +77,16 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             "AND e.status = :status")
     Optional<Enrollment> findByCourseIdAndStudentIdAndStatus(
             @Param("courseId") Long courseId,
+            @Param("studentId") Long studentId,
+            @Param("status") Enrollment.Status status);
+    
+    @Query("SELECT e FROM Enrollment e " +
+            "JOIN FETCH e.course c " +
+            "WHERE e.course.id IN :courseIds " +
+            "AND e.student.id = :studentId " +
+            "AND e.status = :status")
+    List<Enrollment> findAllByCourseIdInAndStudentIdAndStatus(
+            @Param("courseIds") Set<Long> courseIds,
             @Param("studentId") Long studentId,
             @Param("status") Enrollment.Status status);
 }

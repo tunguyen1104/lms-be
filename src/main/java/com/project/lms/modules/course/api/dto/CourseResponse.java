@@ -28,4 +28,5 @@ public class CourseResponse implements Serializable {
     private Set<CategoryResponsePreview> categories;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Boolean isEnrolled;
 }
