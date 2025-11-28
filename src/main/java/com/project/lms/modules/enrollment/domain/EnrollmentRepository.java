@@ -44,7 +44,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             "JOIN FETCH e.course c " +
             "JOIN FETCH e.student s " +
             "WHERE (:status IS NULL OR e.status = :status) " +
-            "AND (e.course.id = :courseId) " +
+            "AND (:courseId IS NULL OR e.course.id = :courseId) " +
+            "AND (:teacherId IS NULL OR e.course.teacherId = :teacherId)" +
             "AND (:studentName IS NULL OR " +
             "     LOWER(s.fullName) LIKE LOWER(CONCAT('%', :studentName, '%')) OR " +
             "     LOWER(s.email) LIKE LOWER(CONCAT('%', :studentName, '%')))")
@@ -52,6 +53,7 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             @Param("status") Enrollment.Status status,
             @Param("courseId") Long courseId,
             @Param("studentName") String studentName,
+            Long teacherId,
             Pageable pageable);
 
     @Query("SELECT CASE WHEN COUNT(e) > 0 THEN true ELSE false END FROM Enrollment e " +
@@ -79,14 +81,19 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             @Param("courseId") Long courseId,
             @Param("studentId") Long studentId,
             @Param("status") Enrollment.Status status);
+
+    @Query("SELECT e FROM Enrollment e " +
+            "WHERE e.course.id = :courseId " +
+            "AND e.student.id = :studentId")
+    Optional<Enrollment> findByCourseIdAndStudentId(
+            @Param("courseId") Long courseId,
+            @Param("studentId") Long studentId);
     
     @Query("SELECT e FROM Enrollment e " +
             "JOIN FETCH e.course c " +
             "WHERE e.course.id IN :courseIds " +
-            "AND e.student.id = :studentId " +
-            "AND e.status = :status")
-    List<Enrollment> findAllByCourseIdInAndStudentIdAndStatus(
+            "AND e.student.id = :studentId")
+    List<Enrollment> findAllByCourseIdInAndStudentId(
             @Param("courseIds") Set<Long> courseIds,
-            @Param("studentId") Long studentId,
-            @Param("status") Enrollment.Status status);
+            @Param("studentId") Long studentId);
 }

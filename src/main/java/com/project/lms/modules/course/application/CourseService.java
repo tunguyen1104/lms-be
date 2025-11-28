@@ -188,16 +188,16 @@ public class CourseService {
                     .map(CourseResponse::getId)
                     .collect(Collectors.toSet());
 
-            List<Enrollment> enrollments = enrollmentRepository.findAllByCourseIdInAndStudentIdAndStatus(
-                    courseIds, user.getId(), Enrollment.Status.APPROVED);
-            
-            Set<Long> enrolledCourseIds = enrollments.stream()
-                    .map(enrollment -> enrollment.getCourse().getId())
-                    .collect(Collectors.toSet());
+            List<Enrollment> enrollments = enrollmentRepository.findAllByCourseIdInAndStudentId(
+                    courseIds, user.getId());
 
-            courseResponses.forEach(courseResponse -> 
-                courseResponse.setIsEnrolled(enrolledCourseIds.contains(courseResponse.getId()))
-            );
+            Map<Long, Enrollment.Status> enrollmentMap = enrollments.stream()
+                    .collect(Collectors.toMap(
+                            e -> e.getCourse().getId(),
+                            Enrollment::getStatus
+                    ));
+
+            courseResponses.forEach(courseResponse -> courseResponse.setEnrollmentStatus(enrollmentMap.getOrDefault(courseResponse.getId(), null)));
         }
         
         return PageResponse.<List<CourseResponse>>builder()

@@ -62,4 +62,6 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     Optional<Course> findByIdWithChapters(@Param("id") Long id);
 
     Integer countByTeacherId(Long teacherId);
+
+    boolean existsByIdAndTeacherId(Long id, Long teacherId);
 }

@@ -258,4 +258,48 @@ public class SocketIOService {
             log.error("❌ Failed to broadcast user status for userId {}: {}", userId, e.getMessage());
         }
     }
+
+    public void notifyEnrollmentRequest(Long teacherId, Object enrollmentData) {
+        if (teacherId == null || enrollmentData == null) {
+            log.warn("⚠️ Invalid parameters for notifyEnrollmentRequest - teacherId: {}, enrollmentData: {}",
+                    teacherId, enrollmentData);
+            return;
+        }
+
+        try {
+            String enrollmentJson = objectMapper.writeValueAsString(enrollmentData);
+            String userRoom = "user:" + teacherId;
+            
+            socketIOServer.getRoomOperations(userRoom).sendEvent("enrollment_request", enrollmentJson);
+
+            log.info("✅ Enrollment request notification sent to teacher ID: {}", teacherId);
+        } catch (JsonProcessingException e) {
+            log.error("❌ Failed to serialize enrollment data for teacher {}: {}", teacherId, e.getMessage());
+            throw new RuntimeException("Failed to serialize enrollment data", e);
+        } catch (Exception e) {
+            log.error("❌ Failed to send enrollment notification to teacher {}: {}", teacherId, e.getMessage());
+        }
+    }
+
+    public void notifyEnrollmentStatusUpdate(Long studentId, Object enrollmentData) {
+        if (studentId == null || enrollmentData == null) {
+            log.warn("⚠️ Invalid parameters for notifyEnrollmentStatusUpdate - studentId: {}, enrollmentData: {}",
+                    studentId, enrollmentData);
+            return;
+        }
+
+        try {
+            String enrollmentJson = objectMapper.writeValueAsString(enrollmentData);
+            String userRoom = "user:" + studentId;
+            
+            socketIOServer.getRoomOperations(userRoom).sendEvent("enrollment_status_update", enrollmentJson);
+
+            log.info("✅ Enrollment status update sent to student ID: {}", studentId);
+        } catch (JsonProcessingException e) {
+            log.error("❌ Failed to serialize enrollment data for student {}: {}", studentId, e.getMessage());
+            throw new RuntimeException("Failed to serialize enrollment data", e);
+        } catch (Exception e) {
+            log.error("❌ Failed to send enrollment status update to student {}: {}", studentId, e.getMessage());
+        }
+    }
 }

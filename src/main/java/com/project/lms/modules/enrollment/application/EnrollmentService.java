@@ -1,5 +1,6 @@
 package com.project.lms.modules.enrollment.application;
 
+import com.project.lms.modules.communication.application.SocketIOService;
 import com.project.lms.modules.communication.api.dto.NotificationDto;
 import com.project.lms.modules.communication.application.NotificationPublisher;
 import com.project.lms.modules.course.domain.Course;
@@ -30,6 +31,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
@@ -42,6 +45,7 @@ public class EnrollmentService {
     EnrollmentMapper enrollmentMapper;
     AuthenticationFacade authenticationFacade;
     LearningProgressService learningProgressService;
+    SocketIOService socketIOService;
     NotificationPublisher notificationPublisher;
 
     @Transactional
@@ -62,17 +66,27 @@ public class EnrollmentService {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        if (enrollmentRepository.existsByCourse_IdAndStudent_Id(request.getCourseId(), request.getStudentId())) {
-            throw new AppException(ErrorCode.ALREADY_ENROLLED);
+        Optional<Enrollment> existingEnrollmentOpt = enrollmentRepository.findByCourseIdAndStudentId(request.getCourseId(), request.getStudentId());
+        Enrollment enrollment;
+        if (existingEnrollmentOpt.isPresent()) {
+            enrollment = existingEnrollmentOpt.get();
+
+            if (enrollment.getStatus() == Enrollment.Status.APPROVED) {
+                throw new AppException(ErrorCode.ALREADY_ENROLLED);
+            } else if (enrollment.getStatus() == Enrollment.Status.PENDING) {
+                throw new AppException(ErrorCode.ENROLLMENT_ALREADY_PENDING);
+            } else if (enrollment.getStatus() == Enrollment.Status.REJECTED) {
+                enrollment.setStatus(Enrollment.Status.PENDING);
+            }
+        } else {
+            enrollment = Enrollment.builder()
+                    .course(course)
+                    .student(student)
+                    .status(Enrollment.Status.PENDING)
+                    .build();
         }
 
-        Enrollment enrollment = Enrollment.builder()
-                .course(course)
-                .student(student)
-                .status(Enrollment.Status.PENDING)
-                .build();
-
-        enrollmentRepository.save(enrollment);
+        Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
         log.info("Student {} enrolled in course {} with status PENDING", student.getId(), course.getId());
 
         // Send request notification to teacher
@@ -83,6 +97,16 @@ public class EnrollmentService {
                 .build();
 
         notificationPublisher.publish(notification);
+        // Send real-time notification to teacher
+        try {
+            EnrollmentResponse enrollmentResponse = enrollmentMapper.toEnrollmentResponse(savedEnrollment);
+            socketIOService.notifyEnrollmentRequest(course.getTeacherId(), enrollmentResponse);
+            log.debug("✅ Sent enrollment notification to teacher ID: {}", course.getTeacherId());
+        } catch (Exception e) {
+            log.error("❌ Failed to send enrollment notification to teacher: {}", e.getMessage());
+            // Don't fail the enrollment request if notification fails
+        }
+
         return "Enrollment successful to course: " + course.getTitle();
     }
 
@@ -97,29 +121,19 @@ public class EnrollmentService {
         return enrollments.map(enrollmentMapper::toEnrollmentPreviewResponse);
     }
 
-    private void verifyAdminOrStudentOwner(Enrollment enrollment) {
-        User user = authenticationFacade.getAuthenticatedUser();
-        boolean isAdmin = user.getRole().getName().equals(UserRole.ADMIN.name());
-
-        if (!isAdmin && !enrollment.getStudent().getId().equals(user.getId())) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-    }
-
     @Transactional
-    public void cancelEnrollment(Long enrollmentId) {
-        log.info("Cancelling enrollment: {}", enrollmentId);
-        Enrollment enrollment = enrollmentRepository.findByIdWithStudent(enrollmentId)
+    public void cancelEnrollment(Long courseId) {
+        log.info("Cancelling enrollment with courseId: {}", courseId);
+        Long userId = authenticationFacade.getAuthenticatedUser().getId();
+        Enrollment enrollment = enrollmentRepository.findByCourseIdAndStudentId(courseId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-
-        this.verifyAdminOrStudentOwner(enrollment);
 
         if (enrollment.getStatus() != Enrollment.Status.PENDING) {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
         enrollmentRepository.delete(enrollment);
-        log.info("Enrollment cancelled: {}", enrollmentId);
+        log.info("Enrollment cancelled: {}", enrollment.getId());
     }
 
     private void verifyAdminOrCourseTeacher(Enrollment enrollment) {
@@ -163,6 +177,16 @@ public class EnrollmentService {
                 savedEnrollment.getStudent().getId(),
                 savedEnrollment.getStatus());
 
+        // Send real-time notification to student
+        try {
+            EnrollmentResponse enrollmentResponse = enrollmentMapper.toEnrollmentResponse(savedEnrollment);
+            socketIOService.notifyEnrollmentStatusUpdate(savedEnrollment.getStudent().getId(), enrollmentResponse);
+            log.debug("✅ Sent enrollment status update to student ID: {}", savedEnrollment.getStudent().getId());
+        } catch (Exception e) {
+            log.error("❌ Failed to send enrollment status update to student: {}", e.getMessage());
+            // Don't fail the status update if notification fails
+        }
+
         return String.format("Enrollment %s has been successful for %s", action, savedEnrollment.getStudent().getEmail());
     }
 
@@ -170,25 +194,28 @@ public class EnrollmentService {
     public Page<EnrollmentResponse> searchCourseEnrollments(Long courseId, Enrollment.Status status, String studentName, int page, int size) {
         log.info("Searching enrollments for course: {} - status: {}, studentName: {}", courseId, status, studentName);
 
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
-
         User user = authenticationFacade.getAuthenticatedUser();
+        Long filterTeacherId = null;
+
         if (UserRole.TEACHER.name().equals(user.getRole().getName())) {
-            boolean isTeacherOfCourse = course.getTeacherId().equals(user.getId());
-            if (!isTeacherOfCourse) {
-                log.warn("User {} attempted to access enrollments for course {} without permission",
-                        user.getId(), courseId);
-                throw new AppException(ErrorCode.UNAUTHORIZED);
+            filterTeacherId = user.getId();
+
+            if (courseId != null) {
+                boolean isOwner = courseRepository.existsByIdAndTeacherId(courseId, filterTeacherId);
+                if (!isOwner) {
+                    log.warn("Teacher {} tried to access course {} which they do not own", user.getId(), courseId);
+                    throw new AppException(ErrorCode.UNAUTHORIZED);
+                }
             }
+        } else if (!UserRole.ADMIN.name().equals(user.getRole().getName())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
         }
 
-        String searchName = (studentName == null || studentName.trim().isEmpty()) ? "" : studentName;
-
-        int pageNumber = page > 0 ? page - 1 : 0;
+        String searchName = (studentName == null || studentName.trim().isEmpty()) ? "" : studentName.trim();
+        int pageNumber = Math.max(0, page - 1);
         Pageable pageable = PageRequest.of(pageNumber, size, Sort.by("createdAt").descending());
 
-        Page<Enrollment> enrollmentPage = enrollmentRepository.searchEnrollments(status, courseId, searchName, pageable);
+        Page<Enrollment> enrollmentPage = enrollmentRepository.searchEnrollments(status, courseId, searchName, filterTeacherId, pageable);
 
         log.info("Found {} enrollment(s) matching the criteria", enrollmentPage.getTotalElements());
         return enrollmentPage.map(enrollmentMapper::toEnrollmentResponse);
