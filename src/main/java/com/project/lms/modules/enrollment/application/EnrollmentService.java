@@ -1,5 +1,6 @@
 package com.project.lms.modules.enrollment.application;
 
+import com.project.lms.modules.communication.application.ConversationService;
 import com.project.lms.modules.communication.application.SocketIOService;
 import com.project.lms.modules.communication.api.dto.NotificationDto;
 import com.project.lms.modules.communication.application.NotificationPublisher;
@@ -47,6 +48,7 @@ public class EnrollmentService {
     LearningProgressService learningProgressService;
     SocketIOService socketIOService;
     NotificationPublisher notificationPublisher;
+    ConversationService conversationService;
 
     @Transactional
     public String requestEnrollment(EnrollmentRequest request) {
@@ -166,10 +168,12 @@ public class EnrollmentService {
         Enrollment savedEnrollment = enrollmentRepository.save(enrollment);
 
 //        Initialize progress tracking when enrollment is approved
-//        if (request.getStatus() == Enrollment.Status.APPROVED) {
+        if (request.getStatus() == Enrollment.Status.APPROVED) {
 //            log.info("Initializing progress tracking for approved enrollment: {}", enrollmentId);
 //            learningProgressService.initializeProgressForEnrollment(enrollmentId);
-//        }
+
+            conversationService.createConversationWhenEnrolled(savedEnrollment.getStudent().getId());
+        }
 
         String action = request.getStatus() == Enrollment.Status.APPROVED ? "approved" : "rejected";
         log.info("Enrollment processed successfully. [enrollmentId={}, studentId={}, newStatus={}]",
