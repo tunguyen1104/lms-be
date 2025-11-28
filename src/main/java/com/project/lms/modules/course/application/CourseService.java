@@ -252,6 +252,18 @@ public class CourseService {
         return coursePage.map(courseMapper::toResponse);
     }
 
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public List<CourseSelectResponse> getMyCoursesDropdown() {
+        User user = authenticationFacade.getAuthenticatedUser();
+        List<CourseSelectResponse> courses;
+        if (user.getRole().getName().equals(UserRole.TEACHER.name())) {
+            courses = courseRepository.findCourseIdsAndTitlesByTeacher(user.getId());
+        } else {
+            courses = courseRepository.findEnrolledCoursesByStudentIdAndEnrollmentStatus(user.getId(), Enrollment.Status.APPROVED);
+        }
+        return courses;
+    }
+
     /**
      * Reorder entire Table of Contents (chapters and lessons) for a course
      * This allows drag-and-drop reordering from frontend

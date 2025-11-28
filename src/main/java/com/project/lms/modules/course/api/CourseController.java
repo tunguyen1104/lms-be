@@ -194,6 +194,20 @@ public class CourseController {
         );
     }
 
+    @GetMapping("/my-courses-dropdown")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    @Operation(summary = "Get compact course list for dropdown selection")
+    public ResponseEntity<?> getMyCoursesDropdown() {
+
+        var courses = courseService.getMyCoursesDropdown();
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(courses)
+                        .build()
+        );
+    }
+
     @Operation(
             summary = "Reorder table of contents",
             description = """

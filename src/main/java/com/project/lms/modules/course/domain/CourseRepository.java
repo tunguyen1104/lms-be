@@ -1,5 +1,6 @@
 package com.project.lms.modules.course.domain;
 
+import com.project.lms.modules.course.api.dto.CourseSelectResponse;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,11 +41,20 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     @Query("SELECT c FROM Course c WHERE c.teacherId = :teacherId")
     Page<Course> findByTeacherId(@Param("teacherId") Long teacherId, Pageable pageable);
 
+    @Query("SELECT new com.project.lms.modules.course.api.dto.CourseSelectResponse(c.id, c.title) FROM Course c WHERE c.teacherId = :teacherId")
+    List<CourseSelectResponse> findCourseIdsAndTitlesByTeacher(Long teacherId);
+
     @Query("SELECT DISTINCT c FROM Course c " +
             "JOIN Enrollment e ON e.course.id = c.id " +
             "WHERE e.student.id = :studentId " +
             "AND e.status = :status")
     Page<Course> findEnrolledCoursesByStudentIdAndEnrollmentStatus(@Param("studentId") Long studentId, @Param("status") Enrollment.Status status, Pageable pageable);
+
+    @Query("SELECT new com.project.lms.modules.course.api.dto.CourseSelectResponse(c.id, c.title) FROM Course c " +
+            "JOIN Enrollment e ON e.course.id = c.id " +
+            "WHERE e.student.id = :studentId " +
+            "AND e.status = :status")
+    List<CourseSelectResponse> findEnrolledCoursesByStudentIdAndEnrollmentStatus(@Param("studentId") Long studentId, @Param("status") Enrollment.Status status);
 
     @Query("SELECT DISTINCT c FROM Course c " +
             "LEFT JOIN FETCH c.categories " +
