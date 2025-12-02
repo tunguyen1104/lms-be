@@ -74,7 +74,8 @@ public class EnrollmentService {
 
         enrollmentRepository.save(enrollment);
         log.info("Student {} enrolled in course {} with status PENDING", student.getId(), course.getId());
-        
+
+        // Send request notification to teacher
         NotificationDto notification = NotificationDto.builder()
                 .receiverId(course.getTeacherId())
                 .title("New Enrollment Request")
