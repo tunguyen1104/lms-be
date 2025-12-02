@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "app")
 public class ApplicationProperties {
-    
+
     private Frontend frontend = new Frontend();
     private File file = new File();
     private Email email = new Email();

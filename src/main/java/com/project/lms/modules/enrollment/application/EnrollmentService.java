@@ -1,9 +1,14 @@
 package com.project.lms.modules.enrollment.application;
 
+import com.project.lms.modules.communication.api.dto.NotificationDto;
+import com.project.lms.modules.communication.application.NotificationPublisher;
 import com.project.lms.modules.course.domain.Course;
 import com.project.lms.modules.course.domain.CourseRepository;
 import com.project.lms.modules.course.domain.CourseStatus;
-import com.project.lms.modules.enrollment.api.dto.*;
+import com.project.lms.modules.enrollment.api.dto.EnrollmentPreviewResponse;
+import com.project.lms.modules.enrollment.api.dto.EnrollmentRequest;
+import com.project.lms.modules.enrollment.api.dto.EnrollmentResponse;
+import com.project.lms.modules.enrollment.api.dto.UpdateEnrollmentStatusRequest;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
 import com.project.lms.modules.enrollment.mapper.EnrollmentMapper;
@@ -37,6 +42,7 @@ public class EnrollmentService {
     EnrollmentMapper enrollmentMapper;
     AuthenticationFacade authenticationFacade;
     LearningProgressService learningProgressService;
+    NotificationPublisher notificationPublisher;
 
     @Transactional
     public String requestEnrollment(EnrollmentRequest request) {
@@ -69,6 +75,14 @@ public class EnrollmentService {
         enrollmentRepository.save(enrollment);
         log.info("Student {} enrolled in course {} with status PENDING", student.getId(), course.getId());
 
+        // Send request notification to teacher
+        NotificationDto notification = NotificationDto.builder()
+                .receiverId(course.getTeacherId())
+                .title("New Enrollment Request")
+                .message("Student " + student.getFullName() + " has requested to enroll in your course: " + course.getTitle())
+                .build();
+
+        notificationPublisher.publish(notification);
         return "Enrollment successful to course: " + course.getTitle();
     }
 
