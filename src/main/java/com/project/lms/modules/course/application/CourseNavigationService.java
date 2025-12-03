@@ -8,6 +8,9 @@ import com.project.lms.modules.course.mapper.CourseMapper;
 import com.project.lms.modules.course.mapper.LessonMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
+import com.project.lms.modules.file.api.dto.FileResponse;
+import com.project.lms.modules.file.domain.FileManagement;
+import com.project.lms.modules.file.mapper.FileMapper;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRole;
 import com.project.lms.shared.constants.ErrorCode;
@@ -20,8 +23,7 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,6 +39,8 @@ public class CourseNavigationService {
     AuthenticationFacade authenticationFacade;
     CourseMapper courseMapper;
     LessonMapper lessonMapper;
+    LessonMaterialRepository lessonMaterialRepository;
+    FileMapper fileMapper;
 
     /**
      * Check user permission and get table of contents
@@ -164,6 +168,16 @@ public class CourseNavigationService {
     }
 
     private LessonResponse buildLessonTableOfContents(Lesson lesson) {
+        List<LessonMaterial> lessonMaterials = lessonMaterialRepository.findByLessonIdWithFile(lesson.getId());
+
+        log.info("Found {} material(s) for lesson ID: {}", lessonMaterials.size(), lesson.getId());
+        List<FileResponse> files = lessonMaterials.stream()
+                .map(lessonMaterial -> {
+                    FileManagement file = lessonMaterial.getFile();
+                    return fileMapper.toFileResponse(file);
+                })
+                .collect(Collectors.toList());
+
         return LessonResponse.builder()
                 .id(lesson.getId())
                 .title(lesson.getTitle())
@@ -175,6 +189,7 @@ public class CourseNavigationService {
                 .duration(lesson.getDuration())
                 .createdAt(lesson.getCreatedAt())
                 .updatedAt(lesson.getUpdatedAt())
+                .materials(files)
                 .build();
     }
 
