@@ -81,7 +81,7 @@ public class CourseNavigationService {
         List<Chapter> chaptersWithLessons = chapterRepository.findAllByCourseIdWithLessonsOrderByOrderIndexAsc(courseId);
         course.setChapters(chaptersWithLessons);
         
-        return buildTableOfContents(course, accessLevel);
+        return buildTableOfContents(course, currentUser, accessLevel);
     }
 
     /**
@@ -117,7 +117,7 @@ public class CourseNavigationService {
         return AccessLevelEnum.NO_ACCESS;
     }
 
-    private TableOfContentsResponse buildTableOfContents(Course course, AccessLevelEnum accessLevel) {
+    private TableOfContentsResponse buildTableOfContents(Course course, User user, AccessLevelEnum accessLevel) {
         log.debug("Building table of contents for course: {}", course.getId());
 
         // Map course to response
@@ -134,6 +134,12 @@ public class CourseNavigationService {
                 .collect(Collectors.toList());
 
         long enrolledCount = enrollmentRepository.countByCourseIdAndEnrollmentStatus(course.getId(), Enrollment.Status.APPROVED);
+
+        if (user.getRole().getName().equals(UserRole.STUDENT.name())) {
+            Optional<Enrollment> enrollment = enrollmentRepository.findByCourseIdAndStudentId(
+                    course.getId(), user.getId());
+            enrollment.ifPresent(value -> courseResponse.setEnrollmentStatus(value.getStatus()));
+        }
 
         return TableOfContentsResponse.builder()
                 .courseResponse(courseResponse)
