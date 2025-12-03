@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
+
 @Getter
 @Setter
 @Builder
@@ -20,4 +22,5 @@ public class UserResponse {
     private String avatarUrl;
     private String bio;
     private String learningGoals;
+    private LocalDate dateOfBirth;
 }
