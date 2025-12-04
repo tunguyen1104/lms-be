@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -74,15 +75,17 @@ public class QuizService {
     public QuizDetailResponse createQuiz(QuizCreationRequest request) {
         log.info("Creating quiz: {}", request.getTitle());
 
-        lessonRepository.findById(request.getLessonId())
-                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
-
         if (quizRepository.existsByTitleIgnoreCase(request.getTitle())) {
             throw new AppException(ErrorCode.QUIZ_TITLE_ALREADY_EXISTS);
         }
 
         Quiz quiz = quizMapper.toEntity(request);
         this.checkQuizPermission(quiz);
+
+        if(request.getLessonId() != null) {
+            lessonRepository.findById(request.getLessonId())
+                    .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+        }
 
         // Save quiz first
         Quiz savedQuiz = quizRepository.save(quiz);
@@ -310,19 +313,57 @@ public class QuizService {
         Question question = questionRepository.findByIdWithAnswers(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
 
-        // Delete old answers
-        if (question.getAnswers() != null) {
-            answerRepository.deleteAll(question.getAnswers());
+        // Update question metadata
+        quizMapper.updateQuestionFromRequest(request, question);
+        
+        // Update answers: match existing answers or create new ones
+        Set<Answer> existingAnswers = question.getAnswers();
+        List<AnswerRequest> requestAnswers = request.getAnswers();
+
+        if (requestAnswers != null && !requestAnswers.isEmpty()) {
+            List<Answer> sortedExistingAnswers = existingAnswers != null
+                    ? existingAnswers.stream()
+                    .toList()
+                    : List.of();
+
+            int requestSize = requestAnswers.size();
+            int existingSize = sortedExistingAnswers.size();
+
+            // Update existing answers or create new ones as needed
+            for (int i = 0; i < requestSize; i++) {
+                AnswerRequest answerRequest = requestAnswers.get(i);
+
+                if (i < existingSize) {
+                    // Update existing answer
+                    Answer existingAnswer = sortedExistingAnswers.get(i);
+                    existingAnswer.setAnswerText(answerRequest.getAnswerText());
+                    existingAnswer.setIsCorrect(answerRequest.getIsCorrect());
+                    answerRepository.save(existingAnswer);
+                } else {
+                    // Create new answer
+                    Answer newAnswer = quizMapper.toAnswerEntity(answerRequest);
+                    newAnswer.setQuestion(question);
+                    newAnswer.setOrderIndex(i + 1);
+                    answerRepository.save(newAnswer);
+                }
+            }
+
+            // Delete excess answers if request has fewer answers than existing
+            if (requestSize < existingSize) {
+                List<Answer> answersToDelete = sortedExistingAnswers.subList(requestSize, existingSize);
+                answerRepository.deleteAll(answersToDelete);
+                log.debug("Deleted {} excess answers", answersToDelete.size());
+            }
+        } else if (existingAnswers != null && !existingAnswers.isEmpty()) {
+            // No answers in request, delete all existing answers
+            answerRepository.deleteAll(existingAnswers);
+            existingAnswers.clear();
+            log.debug("Deleted all answers as request contained none");
         }
 
-        // Update question
-        quizMapper.updateQuestionFromRequest(request, question);
         Question savedQuestion = questionRepository.save(question);
 
-        // Create new answers
-        createAnswersForQuestion(savedQuestion, request.getAnswers());
-
-        // Reload
+        // Reload with updated answers
         Question reloadedQuestion = questionRepository.findByIdWithAnswers(savedQuestion.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
 
