@@ -7,6 +7,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDate;
 import java.util.*;
 
 @Entity
@@ -27,6 +28,7 @@ public class User extends BaseEntity implements UserDetails {
     private String avatarUrl;
     private String bio;
     private String learningGoals;
+    private LocalDate dateOfBirth;
 
     @Enumerated(EnumType.STRING)
     private Theme theme;

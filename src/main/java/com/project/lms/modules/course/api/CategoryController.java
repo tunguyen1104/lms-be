@@ -57,6 +57,21 @@ public class CategoryController {
         );
     }
 
+    @Operation(summary = "Get all categories", description = "Retrieve all active categories as preview")
+    @GetMapping
+    public ResponseEntity<?> getAllCategories() {
+        log.info("Request to get all categories");
+
+        var categories = categoryService.getAllCategories();
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(categories)
+                        .build()
+        );
+    }
+
     @Operation(summary = "Update category", description = "Update an existing category (Admin only)")
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")

@@ -2,6 +2,7 @@ package com.project.lms.modules.course.application;
 
 import com.project.lms.modules.course.api.dto.CategoryRequest;
 import com.project.lms.modules.course.api.dto.CategoryResponse;
+import com.project.lms.modules.course.api.dto.CategoryResponsePreview;
 import com.project.lms.modules.course.domain.Category;
 import com.project.lms.modules.course.domain.CategoryRepository;
 import com.project.lms.modules.course.mapper.CategoryMapper;
@@ -105,5 +106,11 @@ public class CategoryService {
                 .totalPage(categoryPage.getTotalPages())
                 .items(categoryResponses)
                 .build();
+    }
+
+    public List<CategoryResponsePreview> getAllCategories() {
+        log.info("Retrieving all active categories");
+
+        return categoryRepository.findAllActiveCategoriesAsPreview();
     }
 }

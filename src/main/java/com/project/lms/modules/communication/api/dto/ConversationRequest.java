@@ -3,6 +3,7 @@ package com.project.lms.modules.communication.api.dto;
 import com.project.lms.modules.communication.domain.Conversation;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -11,6 +12,7 @@ import java.util.List;
 
 @Setter
 @Getter
+@Builder
 public class ConversationRequest implements Serializable {
     
     @NotNull(message = "Conversation type is required")

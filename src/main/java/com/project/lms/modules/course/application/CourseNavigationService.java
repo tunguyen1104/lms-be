@@ -8,6 +8,9 @@ import com.project.lms.modules.course.mapper.CourseMapper;
 import com.project.lms.modules.course.mapper.LessonMapper;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
+import com.project.lms.modules.file.api.dto.FileResponse;
+import com.project.lms.modules.file.domain.FileManagement;
+import com.project.lms.modules.file.mapper.FileMapper;
 import com.project.lms.modules.user.domain.User;
 import com.project.lms.modules.user.domain.UserRole;
 import com.project.lms.shared.constants.ErrorCode;
@@ -20,8 +23,7 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,6 +39,8 @@ public class CourseNavigationService {
     AuthenticationFacade authenticationFacade;
     CourseMapper courseMapper;
     LessonMapper lessonMapper;
+    LessonMaterialRepository lessonMaterialRepository;
+    FileMapper fileMapper;
 
     /**
      * Check user permission and get table of contents
@@ -62,14 +66,22 @@ public class CourseNavigationService {
         if (accessLevel == AccessLevelEnum.NO_ACCESS) {
             log.warn("User {} has no access to course {}", currentUser.getId(), courseId);
             throw new AppException(ErrorCode.FORBIDDEN);
-        } else if(accessLevel == AccessLevelEnum.FULL_ACCESS) {
+        }
+        
+        // Fetch course with chapters (first query)
+        if (accessLevel == AccessLevelEnum.FULL_ACCESS) {
             course = courseRepository.findByIdWithFullHierarchy(courseId)
                     .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
         } else {
             course = courseRepository.findCourseStatusByIdWithFullHierarchy(courseId, CourseStatus.PUBLISHED)
                     .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
         }
-        return buildTableOfContents(course, accessLevel);
+
+        // Fetch lessons for all chapters (second query to avoid MultipleBagFetchException)
+        List<Chapter> chaptersWithLessons = chapterRepository.findAllByCourseIdWithLessonsOrderByOrderIndexAsc(courseId);
+        course.setChapters(chaptersWithLessons);
+        
+        return buildTableOfContents(course, currentUser, accessLevel);
     }
 
     /**
@@ -105,7 +117,7 @@ public class CourseNavigationService {
         return AccessLevelEnum.NO_ACCESS;
     }
 
-    private TableOfContentsResponse buildTableOfContents(Course course, AccessLevelEnum accessLevel) {
+    private TableOfContentsResponse buildTableOfContents(Course course, User user, AccessLevelEnum accessLevel) {
         log.debug("Building table of contents for course: {}", course.getId());
 
         // Map course to response
@@ -122,6 +134,12 @@ public class CourseNavigationService {
                 .collect(Collectors.toList());
 
         long enrolledCount = enrollmentRepository.countByCourseIdAndEnrollmentStatus(course.getId(), Enrollment.Status.APPROVED);
+
+        if (user.getRole().getName().equals(UserRole.STUDENT.name())) {
+            Optional<Enrollment> enrollment = enrollmentRepository.findByCourseIdAndStudentId(
+                    course.getId(), user.getId());
+            enrollment.ifPresent(value -> courseResponse.setEnrollmentStatus(value.getStatus()));
+        }
 
         return TableOfContentsResponse.builder()
                 .courseResponse(courseResponse)
@@ -141,7 +159,7 @@ public class CourseNavigationService {
                 .mapToInt(Lesson::getDuration)
                 .sum();
 
-        List<TableOfContentsResponse.LessonTableOfContents> lessonTOCs = lessons.stream()
+        List<LessonResponse> lessonTOCs = lessons.stream()
                 .map(this::buildLessonTableOfContents)
                 .collect(Collectors.toList());
 
@@ -155,13 +173,29 @@ public class CourseNavigationService {
                 .build();
     }
 
-    private TableOfContentsResponse.LessonTableOfContents buildLessonTableOfContents(Lesson lesson) {
-        return TableOfContentsResponse.LessonTableOfContents.builder()
+    private LessonResponse buildLessonTableOfContents(Lesson lesson) {
+        List<LessonMaterial> lessonMaterials = lessonMaterialRepository.findByLessonIdWithFile(lesson.getId());
+
+        log.info("Found {} material(s) for lesson ID: {}", lessonMaterials.size(), lesson.getId());
+        List<FileResponse> files = lessonMaterials.stream()
+                .map(lessonMaterial -> {
+                    FileManagement file = lessonMaterial.getFile();
+                    return fileMapper.toFileResponse(file);
+                })
+                .collect(Collectors.toList());
+
+        return LessonResponse.builder()
                 .id(lesson.getId())
                 .title(lesson.getTitle())
                 .type(lesson.getType())
+                .description(lesson.getDescription())
+                .videoUrl(lesson.getVideoUrl())
                 .orderIndex(lesson.getOrderIndex())
+                .content(lesson.getContent())
                 .duration(lesson.getDuration())
+                .createdAt(lesson.getCreatedAt())
+                .updatedAt(lesson.getUpdatedAt())
+                .materials(files)
                 .build();
     }
 

@@ -25,10 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 import com.project.lms.modules.course.domain.CourseRepository;
 import com.project.lms.modules.user.domain.UserRole;
@@ -91,6 +88,7 @@ public class QuizAttemptService {
             if (quiz.getShuffleQuestions()) {
                 Collections.shuffle(questions);
             }
+            existingAttempt.setUpdatedAt(LocalDateTime.now());
             return quizAttemptMapper.toStartQuizResponse(existingAttempt, questions);
         }
 
@@ -122,7 +120,7 @@ public class QuizAttemptService {
                 .timeSpentSeconds(0)
                 .isReviewed(false)
                 .build();
-
+        newAttempt.setUpdatedAt(LocalDateTime.now());
         newAttempt = quizAttemptRepository.save(newAttempt);
 
         // Prepare questions (shuffle if needed)
@@ -181,8 +179,8 @@ public class QuizAttemptService {
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
         // Check time limit
+        long minutesSpent = Duration.between(attempt.getUpdatedAt(), LocalDateTime.now()).toMinutes() + attempt.getTimeSpentSeconds() / 60;
         if (quiz.getTimeLimitMinutes() != null) {
-            long minutesSpent = Duration.between(attempt.getStartedAt(), LocalDateTime.now()).toMinutes();
             if (minutesSpent > quiz.getTimeLimitMinutes()) {
                 throw new AppException(ErrorCode.TIME_LIMIT_EXCEEDED);
             }
@@ -260,9 +258,6 @@ public class QuizAttemptService {
         double percentage = totalScore > 0 ? (earnedScore / totalScore) * 100 : 0.0;
         boolean isPassed = quiz.getPassingPercentage() != null && percentage >= quiz.getPassingPercentage();
 
-        // Calculate time spent
-        int timeSpentSeconds = (int) Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds();
-
         // Update attempt
         attempt.setSubmittedAt(LocalDateTime.now());
         attempt.setCompletedAt(LocalDateTime.now());
@@ -273,7 +268,7 @@ public class QuizAttemptService {
         attempt.setCorrectAnswers(correctCount);
         attempt.setIncorrectAnswers(incorrectCount);
         attempt.setUnansweredQuestions(unansweredCount);
-        attempt.setTimeSpentSeconds(timeSpentSeconds);
+        attempt.setTimeSpentSeconds((int) minutesSpent * 60);
 
         quizAttemptRepository.save(attempt);
 
@@ -357,64 +352,116 @@ public class QuizAttemptService {
             throw new AppException(ErrorCode.INVALID_QUIZ_ATTEMPT_STATUS);
         }
 
-        // Get quiz with questions
-        Quiz quiz = quizRepository.findByIdWithQuestionsAndAnswer(attempt.getQuiz().getId())
+        // Get quiz with questions (use optimized query without answers)
+        Quiz quiz = quizRepository.findByIdWithQuestions(attempt.getQuiz().getId())
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
-        // Save or update attempt answers
+        // Check time limit (calculate total elapsed time from start)
+        long minutesSpent = Duration.between(attempt.getUpdatedAt(), LocalDateTime.now()).toMinutes() + attempt.getTimeSpentSeconds() / 60;
+        if (quiz.getTimeLimitMinutes() != null) {
+            if (minutesSpent > quiz.getTimeLimitMinutes()) {
+                throw new AppException(ErrorCode.TIME_LIMIT_EXCEEDED);
+            }
+        }
+        // Update time spent (total elapsed time from start to now)
+        attempt.setTimeSpentSeconds((int) minutesSpent * 60);
+
+        List<Long> validQuestionIds = quiz.getQuestions().stream()
+                .map(Question::getId)
+                .toList();
+
+        for (SaveProgressRequest.AnswerProgress answerProgress : request.getAnswers()) {
+            if (!validQuestionIds.contains(answerProgress.getQuestionId())) {
+                throw new AppException(ErrorCode.QUESTION_NOT_IN_QUIZ);
+            }
+        }
+
+        // Fetch all existing attempt answers in one query
+        List<QuizAttemptAnswer> existingAnswers = quizAttemptAnswerRepository
+                .findAllByAttemptIdWithDetails(attemptId);
+
+        Map<Long, QuizAttemptAnswer> existingAnswerMap = existingAnswers.stream()
+                .collect(Collectors.toMap(
+                    aa -> aa.getQuestion().getId(),
+                    aa -> aa
+                ));
+
+        // Collect answer IDs to fetch
+        List<Long> answerIdsToFetch = request.getAnswers().stream()
+                .map(SaveProgressRequest.AnswerProgress::getSelectedAnswerId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
+
+        // Fetch all answers in one query
+        Map<Long, Answer> answerMap = answerIdsToFetch.isEmpty() 
+            ? Collections.emptyMap()
+            : answerRepository.findAllById(answerIdsToFetch).stream()
+                .collect(Collectors.toMap(Answer::getId, answer -> answer));
+
+        // Create question map for quick lookup
+        Map<Long, Question> questionMap = quiz.getQuestions().stream()
+                .collect(Collectors.toMap(Question::getId, q -> q));
+
+        // Batch processing: collect all operations
+        List<QuizAttemptAnswer> answersToSave = new ArrayList<>();
+        List<QuizAttemptAnswer> answersToDelete = new ArrayList<>();
+
         for (SaveProgressRequest.AnswerProgress answerProgress : request.getAnswers()) {
             Long questionId = answerProgress.getQuestionId();
             Long selectedAnswerId = answerProgress.getSelectedAnswerId();
 
-            // Verify question belongs to this quiz
-            Question question = quiz.getQuestions().stream()
-                    .filter(q -> q.getId().equals(questionId))
-                    .findFirst()
-                    .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_IN_QUIZ));
+            Question question = questionMap.get(questionId);
+            QuizAttemptAnswer existingAnswer = existingAnswerMap.get(questionId);
 
-            // Find or create attempt answer
-            QuizAttemptAnswer attemptAnswer = quizAttemptAnswerRepository
-                    .findByAttemptIdAndQuestionId(attemptId, questionId)
-                    .orElse(null);
+            if (selectedAnswerId == null) {
+                // Student cleared their selection
+                if (existingAnswer != null) {
+                    answersToDelete.add(existingAnswer);
+                }
+            } else {
+                // Get answer from fetched map
+                Answer selectedAnswer = answerMap.get(selectedAnswerId);
+                if (selectedAnswer == null) {
+                    throw new AppException(ErrorCode.ANSWER_NOT_FOUND);
+                }
 
-            if (attemptAnswer == null && selectedAnswerId != null) {
-                // Create new answer
-                Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
-                        .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
-
-                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
+                // Verify answer belongs to question (use cached question from map)
+                if (!selectedAnswer.getQuestion().getId().equals(questionId)) {
                     throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
                 }
 
-                attemptAnswer = QuizAttemptAnswer.builder()
-                        .attempt(attempt)
-                        .question(question)
-                        .selectedAnswer(selectedAnswer)
-                        .isCorrect(selectedAnswer.getIsCorrect())
-                        .pointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0)
-                        .build();
-
-                quizAttemptAnswerRepository.save(attemptAnswer);
-            } else if (attemptAnswer != null && selectedAnswerId != null) {
-                // Update existing answer
-                Answer selectedAnswer = answerRepository.findById(selectedAnswerId)
-                        .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
-
-                if (!selectedAnswer.getQuestion().getId().equals(question.getId())) {
-                    throw new AppException(ErrorCode.INVALID_ANSWER_FOR_QUESTION);
+                if (existingAnswer == null) {
+                    // Create new answer
+                    QuizAttemptAnswer newAnswer = QuizAttemptAnswer.builder()
+                            .attempt(attempt)
+                            .question(question)
+                            .selectedAnswer(selectedAnswer)
+                            .isCorrect(selectedAnswer.getIsCorrect())
+                            .pointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0)
+                            .build();
+                    answersToSave.add(newAnswer);
+                } else {
+                    // Update existing answer
+                    existingAnswer.setSelectedAnswer(selectedAnswer);
+                    existingAnswer.setIsCorrect(selectedAnswer.getIsCorrect());
+                    existingAnswer.setPointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0);
+                    answersToSave.add(existingAnswer);
                 }
-
-                attemptAnswer.setSelectedAnswer(selectedAnswer);
-                attemptAnswer.setIsCorrect(selectedAnswer.getIsCorrect());
-                attemptAnswer.setPointsEarned(selectedAnswer.getIsCorrect() ? question.getPoints() : 0.0);
-
-                quizAttemptAnswerRepository.save(attemptAnswer);
-            } else if (attemptAnswer != null) {
-                // Remove answer (student cleared their selection)
-                quizAttemptAnswerRepository.delete(attemptAnswer);
             }
         }
 
+        // Batch save/delete operations
+        if (!answersToDelete.isEmpty()) {
+            quizAttemptAnswerRepository.deleteAll(answersToDelete);
+            log.debug("Deleted {} answer selections", answersToDelete.size());
+        }
+
+        if (!answersToSave.isEmpty()) {
+            quizAttemptAnswerRepository.saveAll(answersToSave);
+            log.debug("Saved {} answer selections", answersToSave.size());
+        }
+
+        quizAttemptRepository.save(attempt);
         log.info("Progress saved successfully for quiz attempt: {}", attemptId);
     }
 

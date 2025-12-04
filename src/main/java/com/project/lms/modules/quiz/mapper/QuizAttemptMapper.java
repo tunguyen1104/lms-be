@@ -154,7 +154,15 @@ public class QuizAttemptMapper {
             return null;
         }
 
+        // Sort attempt answers by question's orderIndex to maintain quiz question order
         List<QuizAttemptAnswerDetailResponse> answerDetails = attempt.getAttemptAnswers().stream()
+                .sorted((a1, a2) -> {
+                    Integer order1 = a1.getQuestion().getOrderIndex();
+                    Integer order2 = a2.getQuestion().getOrderIndex();
+                    if (order1 == null) return 1;
+                    if (order2 == null) return -1;
+                    return order1.compareTo(order2);
+                })
                 .map(this::toAnswerDetailResponse)
                 .collect(Collectors.toList());
 

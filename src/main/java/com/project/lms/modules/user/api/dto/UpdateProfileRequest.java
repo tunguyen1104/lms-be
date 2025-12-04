@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import java.time.LocalDate;
+
 @Getter
 @Setter
 @Builder
@@ -21,4 +23,5 @@ public class UpdateProfileRequest {
 
     private String bio;
     private String learningGoals;
+    private LocalDate dateOfBirth;
 }

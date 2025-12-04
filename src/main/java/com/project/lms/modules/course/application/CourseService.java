@@ -169,7 +169,7 @@ public class CourseService {
     public PageResponse<List<CourseResponse>> searchCourses(String keyword, CourseStatus status, Difficulty difficulty, Long teacherId, Long categoryId, int pageNumber, int pageSize) {
         log.info("Searching courses with keyword: {}, status: {}, difficulty: {}, teacherId: {}", keyword, status, difficulty, teacherId);
 
-        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by("createdAt").descending());
+        Pageable pageable = PageRequest.of(Math.max(0, pageNumber - 1), pageSize, Sort.by("createdAt").descending());
         Page<Course> coursePage;
         User user = authenticationFacade.getAuthenticatedUser();
         if (user.getRole().getName().equals(UserRole.ADMIN.name())) {
@@ -177,10 +177,29 @@ public class CourseService {
         } else {
             coursePage = courseRepository.searchCourses(keyword, status, difficulty, teacherId, categoryId, pageable);
         }
+        
         List<CourseResponse> courseResponses = coursePage.getContent()
                 .stream()
                 .map(courseMapper::toResponse)
                 .toList();
+
+        if (user.getRole().getName().equals(UserRole.STUDENT.name())) {
+            Set<Long> courseIds = courseResponses.stream()
+                    .map(CourseResponse::getId)
+                    .collect(Collectors.toSet());
+
+            List<Enrollment> enrollments = enrollmentRepository.findAllByCourseIdInAndStudentId(
+                    courseIds, user.getId());
+
+            Map<Long, Enrollment.Status> enrollmentMap = enrollments.stream()
+                    .collect(Collectors.toMap(
+                            e -> e.getCourse().getId(),
+                            Enrollment::getStatus
+                    ));
+
+            courseResponses.forEach(courseResponse -> courseResponse.setEnrollmentStatus(enrollmentMap.getOrDefault(courseResponse.getId(), null)));
+        }
+        
         return PageResponse.<List<CourseResponse>>builder()
                 .pageNumber(coursePage.getNumber() + 1) // convert back to 1-based
                 .pageSize(coursePage.getSize())
@@ -231,6 +250,18 @@ public class CourseService {
         }
 
         return coursePage.map(courseMapper::toResponse);
+    }
+
+    @PreAuthorize("hasRole('TEACHER') or hasRole('STUDENT')")
+    public List<CourseSelectResponse> getMyCoursesDropdown() {
+        User user = authenticationFacade.getAuthenticatedUser();
+        List<CourseSelectResponse> courses;
+        if (user.getRole().getName().equals(UserRole.TEACHER.name())) {
+            courses = courseRepository.findCourseIdsAndTitlesByTeacher(user.getId());
+        } else {
+            courses = courseRepository.findEnrolledCoursesByStudentIdAndEnrollmentStatus(user.getId(), Enrollment.Status.APPROVED);
+        }
+        return courses;
     }
 
     /**
@@ -441,18 +472,23 @@ public class CourseService {
         List<TableOfContentsResponse.ChapterTableOfContents> chaptersResponse = new ArrayList<>();
 
         for (Chapter savedChapter : savedChapters) {
-            List<TableOfContentsResponse.LessonTableOfContents> lessonsResponse = new ArrayList<>();
+            List<LessonResponse> lessonsResponse = new ArrayList<>();
             int chapterDuration = 0;
 
             // Get lessons for this chapter from the grouped map
             List<Lesson> chapterLessons = lessonsByChapterId.getOrDefault(savedChapter.getId(), List.of());
             for (Lesson savedLesson : chapterLessons) {
-                lessonsResponse.add(TableOfContentsResponse.LessonTableOfContents.builder()
+                lessonsResponse.add(LessonResponse.builder()
                         .id(savedLesson.getId())
                         .title(savedLesson.getTitle())
                         .type(savedLesson.getType())
-                        .duration(savedLesson.getDuration())
+                        .description(savedLesson.getDescription())
+                        .videoUrl(savedLesson.getVideoUrl())
                         .orderIndex(savedLesson.getOrderIndex())
+                        .content(savedLesson.getContent())
+                        .duration(savedLesson.getDuration())
+                        .createdAt(savedLesson.getCreatedAt())
+                        .updatedAt(savedLesson.getUpdatedAt())
                         .build());
 
                 chapterDuration += savedLesson.getDuration();

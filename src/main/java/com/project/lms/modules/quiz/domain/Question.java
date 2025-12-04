@@ -38,5 +38,6 @@ public class Question extends BaseEntity {
     private Quiz quiz;
 
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orderIndex ASC")
     private Set<Answer> answers;
 }

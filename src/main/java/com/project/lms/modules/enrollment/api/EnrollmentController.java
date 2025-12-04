@@ -40,13 +40,13 @@ public class EnrollmentController {
         );
     }
 
-    @DeleteMapping("/{enrollmentId}")
+    @DeleteMapping("/{courseId}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('STUDENT')")
     @Operation(summary = "Cancel enrollment", description = "Cancel/delete an enrollment")
     public ResponseEntity<?> cancelEnrollment(
-            @Parameter(description = "Enrollment ID") @PathVariable Long enrollmentId) {
-        log.info("Cancelling enrollment: {}", enrollmentId);
-        enrollmentService.cancelEnrollment(enrollmentId);
+            @Parameter(description = "Enrollment ID") @PathVariable Long courseId) {
+        log.info("Cancelling enrollment: {}", courseId);
+        enrollmentService.cancelEnrollment(courseId);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
@@ -68,42 +68,30 @@ public class EnrollmentController {
                         .build()
         );
     }
-
-    @GetMapping("/course/{courseId}")
+    @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @Operation(
-            summary = "Search students in a course with advanced filters",
+            summary = "Search students/enrollments (Filter by Course optional)",
             description = """
-            Search and filter students enrolled in a specific course with advanced criteria.
-            Only the teacher who owns the course can access this endpoint.
-            
-            **Search capabilities:**
-            - Search by student's full name (case-insensitive, partial match)
-            - Search by student's email (case-insensitive, partial match)
-            - Filter by enrollment status (PENDING, APPROVED, REJECTED)
-            
-            **Use cases:**
-            - Find specific student by name or email
-            - Get all pending enrollment requests
-            - List approved students
-            - Review rejected enrollments
-            
-            **Returns:**
-            - Paginated search results with student information
-            - Course details
-            - Enrollment status and timestamps
-            - Sorted by most recent first
-            """
+        Search and filter enrollments.
+        - If **courseId** is provided: Search within that specific course.
+        - If **courseId** is missing: Search across ALL courses owned by the teacher.
+        """
     )
     public ResponseEntity<ApiResponse<Page<EnrollmentResponse>>> searchCourseStudentsForTeacher(
-            @Parameter(description = "Course ID", required = true) @PathVariable Long courseId,
-            @Parameter(description = "Search by student name or email") @RequestParam(required = false) String search,
-            @Parameter(description = "Filter by enrollment status (PENDING, APPROVED, REJECTED)") @RequestParam(required = false) Enrollment.Status status,
-            @Parameter(description = "Page number (starting from 1)") @RequestParam(defaultValue = "1") int page,
-            @Parameter(description = "Number of items per page") @RequestParam(defaultValue = "20") int size) {
+            @Parameter(description = "Course ID (Optional. If empty, search all courses)")
+            @RequestParam(required = false) Long courseId,
 
-        log.info("Teacher searching students for course {} - search: {}, status: {}, page: {}, size: {}",
-                courseId, search, status, page, size);
+            @Parameter(description = "Search by student name or email")
+            @RequestParam(required = false) String search,
+
+            @Parameter(description = "Filter by enrollment status")
+            @RequestParam(required = false) Enrollment.Status status,
+
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        log.info("Searching enrollments - courseId: {}, search: {}, status: {}", courseId, search, status);
 
         Page<EnrollmentResponse> enrollments = enrollmentService.searchCourseEnrollments(courseId, status, search, page, size);
 
@@ -111,7 +99,7 @@ public class EnrollmentController {
                 ApiResponse.<Page<EnrollmentResponse>>builder()
                         .status(ApiResponse.Status.SUCCESS)
                         .data(enrollments)
-                        .message(String.format("Found %d student(s) matching criteria", enrollments.getTotalElements()))
+                        .message(String.format("Found %d enrollment(s)", enrollments.getTotalElements()))
                         .build()
         );
     }

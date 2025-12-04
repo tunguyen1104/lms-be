@@ -27,19 +27,6 @@ public class TableOfContentsResponse {
         private Integer orderIndex;
         private Integer lessonCount;
         private Integer totalDuration;
-        private List<LessonTableOfContents> lessons;
-    }
-
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class LessonTableOfContents {
-        private Long id;
-        private String title;
-        private Lesson.Type type;
-        private int orderIndex;
-        private int duration;
+        private List<LessonResponse> lessons;
     }
 }

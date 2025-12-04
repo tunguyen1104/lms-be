@@ -2,7 +2,7 @@ package com.project.lms.modules.user.api;
 
 import com.project.lms.modules.user.api.dto.UserRequest;
 import com.project.lms.modules.user.api.dto.UserResponse;
-import com.project.lms.modules.user.application.UserService;
+import com.project.lms.modules.user.application.AdminService;
 import com.project.lms.modules.user.domain.UserRole;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,6 +17,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @PreAuthorize("hasRole('ADMIN')")
 @RestController
@@ -26,7 +27,8 @@ import org.springframework.web.bind.annotation.*;
 @Log4j2
 @Tag(name = "Admin - User Management", description = "APIs for admin to manage users")
 public class AdminController {
-    UserService userService;
+
+    AdminService adminService;
 
     @Operation(
         summary = "List all users with pagination and filters",
@@ -66,7 +68,7 @@ public class AdminController {
         log.info("Request to list users - search: {}, courseName: {}, role: {}, page: {}, size: {}, sortBy: {}",
                  search, courseName, role, page, size, sortBy);
         
-        Page<UserResponse> users = userService.searchUsers(search, courseName, role, page, size, sortBy);
+        Page<UserResponse> users = adminService.searchUsers(search, courseName, role, page, size, sortBy);
         
         return ResponseEntity.ok(
                 ApiResponse.<Page<UserResponse>>builder()
@@ -79,7 +81,7 @@ public class AdminController {
 
     @PutMapping("/{id}/enable")
     public ResponseEntity<?> enableAccount(@PathVariable @NotNull Long id) {
-        userService.enableAccount(id);
+        adminService.enableAccount(id);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
@@ -88,7 +90,7 @@ public class AdminController {
 
     @PutMapping("/{id}/disable")
     public ResponseEntity<?> disableAccount(@PathVariable @NotNull Long id) {
-        userService.disableAccount(id);
+        adminService.disableAccount(id);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
@@ -97,7 +99,7 @@ public class AdminController {
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getUserById(@PathVariable @NotNull Long id) {
-        var user = userService.getUserById(id);
+        var user = adminService.getUserById(id);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
@@ -106,9 +108,11 @@ public class AdminController {
         );
     }
 
-    @PostMapping
-    public ResponseEntity<?> createUser(@RequestBody @Valid UserRequest request) {
-        UserResponse userResponse = userService.createUser(request);
+    @PostMapping(consumes = {"multipart/form-data"})
+    public ResponseEntity<?> createUser(
+            @RequestPart("request") @Valid UserRequest request,
+            @RequestPart(value = "fileAvatar", required = false) MultipartFile fileAvatar) {
+        UserResponse userResponse = adminService.createUser(request, fileAvatar);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
@@ -117,9 +121,12 @@ public class AdminController {
         );
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<?> updateUser(@PathVariable @NotNull Long id, @RequestBody @Valid UserRequest request) {
-        UserResponse userResponse = userService.updateUser(id, request);
+    @PutMapping(value = "/{id}", consumes = {"multipart/form-data"})
+    public ResponseEntity<?> updateUser(
+            @PathVariable @NotNull Long id,
+            @RequestPart("request") @Valid UserRequest request,
+            @RequestPart(value = "fileAvatar", required = false) MultipartFile fileAvatar) {
+        UserResponse userResponse = adminService.updateUser(id, request, fileAvatar);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)
@@ -130,7 +137,7 @@ public class AdminController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable @NotNull Long id) {
-        userService.deleteUser(id);
+        adminService.deleteUser(id);
         return ResponseEntity.ok(
                 ApiResponse.builder()
                         .status(ApiResponse.Status.SUCCESS)

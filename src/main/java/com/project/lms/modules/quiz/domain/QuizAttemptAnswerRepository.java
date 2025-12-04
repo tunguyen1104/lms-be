@@ -7,18 +7,16 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
+import java.util.List;
 
 @Repository
 public interface QuizAttemptAnswerRepository extends JpaRepository<QuizAttemptAnswer, Long> {
-    
+
     @Query("SELECT qaa FROM QuizAttemptAnswer qaa " +
+            "LEFT JOIN FETCH qaa.question " +
             "LEFT JOIN FETCH qaa.selectedAnswer " +
-            "WHERE qaa.attempt.id = :attemptId AND qaa.question.id = :questionId")
-    Optional<QuizAttemptAnswer> findByAttemptIdAndQuestionId(
-            @Param("attemptId") Long attemptId,
-            @Param("questionId") Long questionId
-    );
+            "WHERE qaa.attempt.id = :attemptId")
+    List<QuizAttemptAnswer> findAllByAttemptIdWithDetails(@Param("attemptId") Long attemptId);
 
     @Modifying
     @Transactional

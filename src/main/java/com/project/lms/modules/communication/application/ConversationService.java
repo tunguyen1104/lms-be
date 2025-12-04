@@ -78,6 +78,16 @@ public class ConversationService {
                 toConversationResponse(conversation, currentUser.getId()));
     }
 
+    public void createConversationWhenEnrolled(Long studentId) {
+        List<Long> participantIds = new ArrayList<>();
+        participantIds.add(studentId);
+        ConversationRequest conversationRequest = ConversationRequest.builder()
+                .type(Conversation.ConversationType.DIRECT)
+                .participantIds(participantIds)
+                .build();
+        createConversation(conversationRequest);
+    }
+
     public ConversationResponse createConversation(ConversationRequest request) {
         User currentUser = authenticationFacade.getAuthenticatedUser();
         log.info("Creating conversation - type: {}, currentUser: {}, participants: {}",

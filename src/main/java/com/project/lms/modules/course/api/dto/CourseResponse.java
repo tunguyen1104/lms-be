@@ -2,6 +2,7 @@ package com.project.lms.modules.course.api.dto;
 
 import com.project.lms.modules.course.domain.CourseStatus;
 import com.project.lms.modules.course.domain.Difficulty;
+import com.project.lms.modules.enrollment.domain.Enrollment;
 import lombok.*;
 
 import java.io.Serializable;
@@ -28,4 +29,5 @@ public class CourseResponse implements Serializable {
     private Set<CategoryResponsePreview> categories;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Enrollment.Status enrollmentStatus;
 }

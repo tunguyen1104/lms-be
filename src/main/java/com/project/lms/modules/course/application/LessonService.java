@@ -23,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,9 +43,9 @@ public class LessonService {
     FileMapper fileMapper;
 
     @Transactional
-    public LessonResponse createLesson(Long chapterId, LessonRequest lessonRequest, MultipartFile videoFile) {
+    public LessonResponse createLesson(Long chapterId, LessonRequest lessonRequest, MultipartFile videoFile, List<MultipartFile> materialFiles) {
         log.info("Creating new lesson: {}", lessonRequest.getTitle());
-        
+
         Chapter chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAPTER_NOT_FOUND));
 
@@ -67,12 +69,16 @@ public class LessonService {
 
         Lesson savedLesson = lessonRepository.save(lesson);
 
+        List<FileResponse> uploadedMaterials = processMaterialFiles(materialFiles, savedLesson);
+
         log.info("Lesson created successfully with ID: {}", savedLesson.getId());
-        return lessonMapper.toResponse(savedLesson);
+        LessonResponse response = lessonMapper.toResponse(savedLesson);
+        response.setMaterials(uploadedMaterials.isEmpty() ? getLessonMaterials(savedLesson.getId()) : uploadedMaterials);
+        return response;
     }
 
     @Transactional
-    public LessonResponse updateLesson(Long id, LessonRequest lessonRequest, MultipartFile videoFile) {
+    public LessonResponse updateLesson(Long id, LessonRequest lessonRequest, MultipartFile videoFile, List<MultipartFile> materialFiles) {
         log.info("Updating lesson {}: {}", id, lessonRequest.getTitle());
 
         Lesson existingLesson = lessonRepository.findByIdWithChapters(id)
@@ -108,8 +114,50 @@ public class LessonService {
 
         Lesson updatedLesson = lessonRepository.save(existingLesson);
 
+        processMaterialFiles(materialFiles, updatedLesson);
+
         log.info("Lesson updated successfully: {}", id);
-        return lessonMapper.toResponse(updatedLesson);
+        LessonResponse response = lessonMapper.toResponse(updatedLesson);
+        response.setMaterials(getLessonMaterials(updatedLesson.getId()));
+        return response;
+    }
+
+    private List<FileResponse> processMaterialFiles(List<MultipartFile> materialFiles, Lesson lesson) {
+        if (materialFiles == null || materialFiles.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<FileResponse> uploadedResponses = new ArrayList<>();
+        List<LessonMaterial> lessonMaterialsToSave = new ArrayList<>();
+
+        for (MultipartFile file : materialFiles) {
+            if (file == null || file.isEmpty()) continue;
+
+            try {
+                FileResponse fileResponse = fileService.uploadLessonMaterial(file, lesson.getId());
+
+                FileManagement fileManagement = fileRepository.findByUrl(fileResponse.getUrl())
+                        .orElseThrow(() -> new AppException(ErrorCode.FILE_NOT_FOUND));
+
+                LessonMaterial lessonMaterial = LessonMaterial.builder()
+                        .lesson(lesson)
+                        .file(fileManagement)
+                        .build();
+
+                lessonMaterialsToSave.add(lessonMaterial);
+                uploadedResponses.add(fileResponse);
+
+            } catch (Exception e) {
+                log.error("Failed to process material file: {}. Skipping...", file.getOriginalFilename(), e);
+            }
+        }
+
+        if (!lessonMaterialsToSave.isEmpty()) {
+            lessonMaterialRepository.saveAll(lessonMaterialsToSave);
+            log.info("Saved {} new material links for lesson {}", lessonMaterialsToSave.size(), lesson.getId());
+        }
+
+        return uploadedResponses;
     }
 
     public void validateLessonContent(LessonRequest lessonRequest, MultipartFile videoFile) {
@@ -288,6 +336,22 @@ public class LessonService {
         lessonRepository.save(lesson);
 
         log.info("Video deleted successfully for lesson ID: {}", lessonId);
+    }
+
+    public LessonResponse getLessonById(Long lessonId) {
+        log.info("Fetching lesson details for ID: {}", lessonId);
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        LessonResponse lessonResponse = lessonMapper.toResponse(lesson);
+        
+        // Fetch and attach materials
+        List<FileResponse> materials = getLessonMaterials(lessonId);
+        lessonResponse.setMaterials(materials);
+        
+        log.info("Lesson details fetched successfully for ID: {} with {} material(s)", lessonId, materials.size());
+        return lessonResponse;
     }
 
     public List<FileResponse> getLessonMaterials(Long lessonId) {

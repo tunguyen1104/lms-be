@@ -33,17 +33,35 @@ public class LessonController {
     
     LessonService lessonService;
     
-    @Operation(summary = "Create new lesson", description = "Create a new lesson for a chapter (Admin/Teacher only)")
+    @Operation(summary = "Get lesson by ID", description = "Get detailed information about a specific lesson")
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getLessonById(@PathVariable @NotNull Long id) {
+        log.info("Request to get lesson details for ID: {}", id);
+        
+        var lesson = lessonService.getLessonById(id);
+        
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(lesson)
+                        .message("Lesson retrieved successfully")
+                        .build()
+        );
+    }
+    
+    @Operation(summary = "Create new lesson", description = "Create a new lesson for a chapter with optional video and materials (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @PostMapping(value = "/{chapterId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createLesson(
             @PathVariable @NotNull Long chapterId,
             @Valid @ModelAttribute LessonRequest lessonRequest,
-            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile) {
+            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile,
+            @RequestParam(value = "materialFiles", required = false) List<MultipartFile> materialFiles) {
         
-        log.info("Request to create lesson: {} in chapterId: {}", lessonRequest.getTitle(), chapterId);
+        log.info("Request to create lesson: {} in chapterId: {} with {} material(s)", 
+                lessonRequest.getTitle(), chapterId, materialFiles != null ? materialFiles.size() : 0);
         
-        var createdLesson = lessonService.createLesson(chapterId, lessonRequest, videoFile);
+        var createdLesson = lessonService.createLesson(chapterId, lessonRequest, videoFile, materialFiles);
         
         return ResponseEntity.ok(
                 ApiResponse.builder()
@@ -54,17 +72,19 @@ public class LessonController {
         );
     }
     
-    @Operation(summary = "Update lesson", description = "Update an existing lesson (Admin/Teacher only)")
+    @Operation(summary = "Update lesson", description = "Update an existing lesson with optional new video and materials (Admin/Teacher only)")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateLesson(
             @PathVariable @NotNull Long id,
             @Valid @ModelAttribute LessonRequest lessonRequest,
-            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile) {
+            @RequestParam(value = "videoFile", required = false) MultipartFile videoFile,
+            @RequestParam(value = "materialFiles", required = false) List<MultipartFile> materialFiles) {
         
-        log.info("Request to update lesson {}: {}", id, lessonRequest.getTitle());
+        log.info("Request to update lesson {}: {} with {} material(s)", 
+                id, lessonRequest.getTitle(), materialFiles != null ? materialFiles.size() : 0);
         
-        var updatedLesson = lessonService.updateLesson(id, lessonRequest, videoFile);
+        var updatedLesson = lessonService.updateLesson(id, lessonRequest, videoFile, materialFiles);
         
         return ResponseEntity.ok(
                 ApiResponse.builder()
