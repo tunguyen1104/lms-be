@@ -43,4 +43,7 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     List<Lesson> findAllByIdWithChapter(@Param("ids") Collection<Long> ids);
 
     List<Lesson> findAllByChapterId(Long id);
+
+    @Query("SELECT COUNT(l) FROM Lesson l WHERE l.chapter.course.id = :courseId")
+    long countByChapterCourseId(@Param("courseId") Long courseId);
 }

@@ -50,4 +50,14 @@ public class Lesson extends BaseEntity {
         YOUTUBE,
         MARKDOWN
     }
+
+    /**
+     * How much this lesson contributes to the final score.
+     * 0 = Ungraded (e.g., Video, Reading)
+     * 1 = Standard Quiz
+     * 10 = Final Exam
+     */
+    @Column(nullable = false)
+    @Builder.Default
+    private int weight = 0;
 }

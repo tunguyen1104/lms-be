@@ -2,7 +2,6 @@ package com.project.lms.modules.progress.domain;
 
 import com.project.lms.modules.course.domain.Lesson;
 import com.project.lms.modules.enrollment.domain.Enrollment;
-import com.project.lms.modules.user.domain.User;
 import com.project.lms.shared.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -14,8 +13,8 @@ import java.time.LocalDateTime;
  * This design allows tracking progress for lessons, quizzes, assignments, etc.
  */
 @Entity
-@Table(name = "tbl_learning_progress", 
-       uniqueConstraints = @UniqueConstraint(columnNames = {"enrollment_id", "content_type", "content_id"}))
+@Table(name = "tbl_learning_progress",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"enrollment_id", "content_type", "content_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -56,6 +55,13 @@ public class LearningProgress extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProgressStatus status;
+
+    /**
+     * The score achieved for this specific content (e.g., 85.5).
+     * Nullable because watching a Video usually doesn't generate a score.
+     */
+    @Column(name = "score")
+    private Double score;
 
     /**
      * Percentage completion for this specific content (0-100)

@@ -4,8 +4,8 @@ import com.project.lms.modules.course.domain.Lesson;
 import com.project.lms.modules.course.domain.LessonRepository;
 import com.project.lms.modules.enrollment.domain.Enrollment;
 import com.project.lms.modules.enrollment.domain.EnrollmentRepository;
-import com.project.lms.modules.progress.api.dto.ProgressUpdateRequest;
 import com.project.lms.modules.progress.api.dto.ProgressSummaryResponse;
+import com.project.lms.modules.progress.api.dto.ProgressUpdateRequest;
 import com.project.lms.modules.progress.domain.ContentType;
 import com.project.lms.modules.progress.domain.LearningProgress;
 import com.project.lms.modules.progress.domain.LearningProgressRepository;
@@ -33,7 +33,7 @@ public class LearningProgressService {
 
     @Transactional
     public LearningProgress updateProgress(ProgressUpdateRequest request) {
-        log.info("Updating progress for enrollment: {}, contentType: {}, contentId: {}", 
+        log.info("Updating progress for enrollment: {}, contentType: {}, contentId: {}",
                 request.getEnrollmentId(), request.getContentType(), request.getContentId());
 
         // Verify enrollment exists and is approved
@@ -54,11 +54,11 @@ public class LearningProgressService {
 
         // Update progress
         progress.updateProgress(request.getCompletionPercentage());
-        
+
         if (request.getTimeSpentSeconds() != null) {
             progress.setTimeSpentSeconds(
-                    (progress.getTimeSpentSeconds() != null ? progress.getTimeSpentSeconds() : 0) 
-                    + request.getTimeSpentSeconds());
+                    (progress.getTimeSpentSeconds() != null ? progress.getTimeSpentSeconds() : 0)
+                            + request.getTimeSpentSeconds());
         }
 
         if (request.getMetadata() != null) {
@@ -150,5 +150,34 @@ public class LearningProgressService {
     public void deleteProgressForEnrollment(Long enrollmentId) {
         log.info("Deleting all progress for enrollment: {}", enrollmentId);
         progressRepository.deleteByEnrollment_Id(enrollmentId);
+    }
+
+    @Transactional
+    public void recalculateCourseProgress(Long enrollmentId) {
+        // 1. Fetch the Enrollment
+        Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        Long courseId = enrollment.getCourse().getId();
+
+        // 2. Count TOTAL lessons in this course
+        long totalLessons = lessonRepository.countByChapterCourseId(courseId);
+
+        // 3. Count COMPLETED lessons for this specific enrollment
+        long completedLessons = progressRepository.countByEnrollmentIdAndStatus(
+                enrollmentId,
+                ProgressStatus.COMPLETED
+        );
+
+        // 4. Update the aggregate fields on Enrollment
+        enrollment.updateProgress(completedLessons, totalLessons);
+
+        // 5. Save (Triggers the update in DB)
+        enrollmentRepository.save(enrollment);
+
+        // 6. If course is now completed, trigger any completion actions
+        if (enrollment.isCompleted()) {
+            // eventPublisher.publish(new CourseCompletedEvent(enrollment));
+        }
     }
 }

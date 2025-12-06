@@ -56,8 +56,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     @Query("SELECT CASE WHEN COUNT(e) > 0 THEN true ELSE false END FROM Enrollment e " +
             "WHERE e.course.id = :courseId AND e.student.id = :studentId AND e.status = :status")
     boolean existsByCourseIdAndStudentIdAndStatus(
-            @Param("courseId") Long courseId, 
-            @Param("studentId") Long studentId, 
+            @Param("courseId") Long courseId,
+            @Param("studentId") Long studentId,
             @Param("status") Enrollment.Status status);
 
     @Query("SELECT e FROM Enrollment e " +
@@ -78,4 +78,11 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             @Param("courseId") Long courseId,
             @Param("studentId") Long studentId,
             @Param("status") Enrollment.Status status);
+
+    @Query("SELECT e FROM Enrollment e " +
+            "JOIN FETCH e.course c " +
+            "JOIN FETCH e.student s " +
+            "WHERE e.student.id = :studentId " +
+            "AND e.status = :status")
+    List<Enrollment> findByStudentIdAndStatus(@Param("studentId") Long studentId, Enrollment.Status status);
 }
