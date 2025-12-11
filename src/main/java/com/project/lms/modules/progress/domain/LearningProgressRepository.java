@@ -60,6 +60,17 @@ public interface LearningProgressRepository extends JpaRepository<LearningProgre
     long countByEnrollmentIdAndStatus(@Param("enrollmentId") Long enrollmentId,
                                       @Param("status") ProgressStatus status);
 
-    @Query("SELECT SUM(lp.timeSpentSeconds) FROM LearningProgress lp where lp.enrollment.id = :enrollmentId")
-    long sumLearningHoursByEnrollmentId(@Param("enrollmentId") Long enrollmentId);
+    @Query("SELECT COALESCE(SUM(lp.timeSpentSeconds), 0) " +
+            "FROM LearningProgress lp " +
+            "WHERE lp.enrollment.student.id = :studentId")
+    long countTotalLearningSecondsByStudent(@Param("studentId") Long studentId);
+
+    @Query("SELECT lp FROM LearningProgress lp " +
+            "JOIN FETCH lp.enrollment e " +
+            "JOIN FETCH e.course c " +
+            "LEFT JOIN FETCH lp.lesson l " +
+            "LEFT JOIN FETCH l.chapter ch " +
+            "WHERE e.student.id = :studentId " +
+            "ORDER BY lp.lastAccessedAt DESC")
+    List<LearningProgress> findMostRecentActivity(@Param("studentId") Long studentId);
 }

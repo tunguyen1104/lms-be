@@ -1,11 +1,13 @@
 package com.project.lms.modules.quiz.domain;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,4 +29,23 @@ public interface QuizRepository extends JpaRepository<Quiz, Long>, JpaSpecificat
     List<Quiz> findAllByCourseIdWithQuestions(@Param("courseId") Long courseId);
 
     boolean existsByTitleIgnoreCase(String title);
+
+    @Query("SELECT q, c.title FROM Quiz q " +
+            "JOIN Enrollment e ON e.course.id = q.courseId " +
+            "JOIN e.course c " +
+            "WHERE e.student.id = :studentId " +
+            "AND e.status = 'APPROVED' " +
+            "AND q.isActive = true " +
+            "AND q.endTime IS NOT NULL " +
+            "AND q.endTime > :now " +
+            "AND NOT EXISTS (" +
+            "    SELECT qa FROM QuizAttempt qa " +
+            "    WHERE qa.quiz = q " +
+            "    AND qa.enrollment = e " +
+            "    AND (qa.isPassed = true OR (q.maxAttempts > 0 AND qa.attemptNumber >= q.maxAttempts))" +
+            ") " +
+            "ORDER BY q.endTime ASC")
+    List<Object[]> findUpcomingQuizzesForStudent(@Param("studentId") Long studentId,
+                                                 @Param("now") LocalDateTime now,
+                                                 Pageable pageable);
 }

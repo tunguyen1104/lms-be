@@ -48,11 +48,11 @@ public class Enrollment extends BaseEntity {
     private Double finalScore;
 
     // New field for completion tracking
-    @Column(nullable = false)
+    @Column(nullable = true)
     @Builder.Default
     private float progressPercentage = 0.0f;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     @Builder.Default
     private boolean isCompleted = false;
 
