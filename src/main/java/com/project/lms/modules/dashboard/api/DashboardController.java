@@ -1,6 +1,6 @@
 package com.project.lms.modules.dashboard.api;
 
-import com.project.lms.modules.dashboard.application.DashboardService;
+import com.project.lms.modules.dashboard.application.StudentDashboardService;
 import com.project.lms.shared.api.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AccessLevel;
@@ -21,7 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 @Log4j2
 @Tag(name = "Dashboard", description = "APIs for dashboard data and statistics")
 public class DashboardController {
-    DashboardService dashboardService;
+    StudentDashboardService dashboardService;
+
+    @GetMapping("/{studentId}")
+    @PreAuthorize("hasRole('STUDENT') and #studentId == principal.id")
+    public ResponseEntity<?> getStudentDashboard(@PathVariable Long studentId) {
+        var dashboardData = dashboardService.getDashboard(studentId);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .data(dashboardData)
+                .status(ApiResponse.Status.SUCCESS)
+                .build());
+    }
 
     @GetMapping("/stats/{studentId}")
     @PreAuthorize("hasRole('STUDENT') and #studentId == principal.id")
@@ -33,12 +43,22 @@ public class DashboardController {
                 .build());
     }
 
-    @GetMapping("/upcoming/{studentId}")
+    @GetMapping("/deadlines/{studentId}")
     @PreAuthorize("hasRole('STUDENT') and #studentId == principal.id")
     public ResponseEntity<?> getUpcomingCourses(@PathVariable Long studentId) {
-        var upcomingAssessments = dashboardService.getUpcomingAssessments(studentId);
+        var deadlines = dashboardService.getUpcomingDeadlines(studentId);
         return ResponseEntity.ok(ApiResponse.builder()
-                .data(upcomingAssessments)
+                .data(deadlines)
+                .status(ApiResponse.Status.SUCCESS)
+                .build());
+    }
+
+    @GetMapping("/resume-learning/{studentId}")
+    @PreAuthorize("hasRole('STUDENT') and #studentId == principal.id")
+    public ResponseEntity<?> getResumeLearning(@PathVariable Long studentId) {
+        var resumeLearning = dashboardService.getMostRecentActivity(studentId);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .data(resumeLearning)
                 .status(ApiResponse.Status.SUCCESS)
                 .build());
     }
