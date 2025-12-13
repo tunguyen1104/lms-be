@@ -357,14 +357,16 @@ public class QuizAttemptService {
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
         // Check time limit (calculate total elapsed time from start)
-        long minutesSpent = Duration.between(attempt.getUpdatedAt(), LocalDateTime.now()).toMinutes() + attempt.getTimeSpentSeconds() / 60;
+        long totalSecondsSpent = attempt.getTimeSpentSeconds() + Duration.between(attempt.getUpdatedAt(), LocalDateTime.now()).toSeconds();
+
         if (quiz.getTimeLimitMinutes() != null) {
-            if (minutesSpent > quiz.getTimeLimitMinutes()) {
+            long limitInSeconds = quiz.getTimeLimitMinutes() * 60;
+            if (totalSecondsSpent > limitInSeconds) {
                 throw new AppException(ErrorCode.TIME_LIMIT_EXCEEDED);
             }
         }
         // Update time spent (total elapsed time from start to now)
-        attempt.setTimeSpentSeconds((int) minutesSpent * 60);
+        attempt.setTimeSpentSeconds((int) totalSecondsSpent);
 
         List<Long> validQuestionIds = quiz.getQuestions().stream()
                 .map(Question::getId)
