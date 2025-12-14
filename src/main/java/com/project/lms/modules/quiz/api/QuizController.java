@@ -70,6 +70,22 @@ public class QuizController {
         );
     }
 
+    @Operation(summary = "Get quizzes by Lesson ID", description = "Get all quizzes for a specific lesson")
+    @GetMapping("/lesson/{lessonId}")
+    public ResponseEntity<?> getQuizzesByLessonId(@PathVariable @NotNull Long lessonId) {
+        log.info("Request to get quizzes by lesson: {}", lessonId);
+
+        var quizResponse = quizService.getQuizByLessonId(lessonId);
+
+        return ResponseEntity.ok(
+                ApiResponse.builder()
+                        .status(ApiResponse.Status.SUCCESS)
+                        .data(quizResponse)
+                        .message("Quizzes retrieved successfully")
+                        .build()
+        );
+    }
+
     @Operation(
             summary = "Search quizzes with role-based filtering",
             description = "Search quizzes with dynamic filters. STUDENT: auto-filtered by enrolled courses and active quizzes only. TEACHER/ADMIN: can filter by all criteria including status."

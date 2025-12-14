@@ -48,4 +48,10 @@ public interface QuizRepository extends JpaRepository<Quiz, Long>, JpaSpecificat
     List<Object[]> findUpcomingQuizzesForStudent(@Param("studentId") Long studentId,
                                                  @Param("now") LocalDateTime now,
                                                  Pageable pageable);
+
+    @Query("SELECT q FROM Quiz q WHERE q.lessonId = :lessonId ORDER BY q.createdAt DESC")
+    List<Quiz> findByLessonId(@Param("lessonId") Long lessonId);
+
+    @Query("SELECT q FROM Quiz q WHERE q.lessonId = :lessonId AND q.isActive = true ORDER BY q.createdAt DESC")
+    List<Quiz> findByLessonIdAndIsActiveTrue(@Param("lessonId") Long lessonId);
 }
