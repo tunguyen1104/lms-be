@@ -116,6 +116,30 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
+    public List<QuizResponse> getQuizByLessonId(Long lessonId) {
+        log.info("Getting quizzes by lesson ID: {}", lessonId);
+
+        lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.LESSON_NOT_FOUND));
+
+        User currentUser = authenticationFacade.getAuthenticatedUser();
+        String roleName = currentUser.getRole().getName().toUpperCase();
+
+        List<Quiz> quizzes;
+        if (UserRole.ADMIN.name().equals(roleName) || UserRole.TEACHER.name().equals(roleName)) {
+            quizzes = quizRepository.findByLessonId(lessonId);
+            log.debug("ADMIN/TEACHER: Found {} quizzes for lesson {}", quizzes.size(), lessonId);
+        } else {
+            quizzes = quizRepository.findByLessonIdAndIsActiveTrue(lessonId);
+            log.debug("STUDENT: Found {} active quizzes for lesson {}", quizzes.size(), lessonId);
+        }
+
+        return quizzes.stream()
+                .map(quizMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public QuizDetailResponse getQuizById(Long quizId) {
         log.info("Getting quiz by ID: {}", quizId);
 
