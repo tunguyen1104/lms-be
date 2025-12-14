@@ -15,7 +15,7 @@ import java.util.Optional;
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
 
-    @Query("SELECT c FROM Course c LEFT JOIN c.categories category WHERE " +
+    @Query("SELECT DISTINCT c FROM Course c LEFT JOIN FETCH c.categories category WHERE " +
             "(:keyword IS NULL OR :keyword = '' OR " +
             "LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(c.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
