@@ -19,7 +19,6 @@ public class ApplicationProperties {
     private File file = new File();
     private Email email = new Email();
     private Cors cors = new Cors();
-    private Redis redis = new Redis();
 
     @Getter
     @Setter
@@ -63,24 +62,5 @@ public class ApplicationProperties {
         private String allowedHeaders = "Authorization,Content-Type,X-Requested-With";
         private boolean allowCredentials = true;
         private long maxAge = 3600L;
-    }
-
-    @Getter
-    @Setter
-    public static class Redis {
-        private String host = "localhost";
-        private int port = 6379;
-        private String password = "root";
-        private int timeout = 2000;
-        private Pool pool = new Pool();
-
-        @Getter
-        @Setter
-        public static class Pool {
-            private int maxActive = 8;
-            private int maxIdle = 8;
-            private int minIdle = 0;
-            private long maxWait = -1;
-        }
     }
 }

@@ -1,14 +1,11 @@
 package com.project.lms.infrastructure.config;
 
 import com.project.lms.modules.communication.application.RedisNotificationSubscriber;
-import com.project.lms.shared.config.ApplicationProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.listener.PatternTopic;
@@ -24,34 +21,14 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 @Log4j2
 public class RedisConfig {
 
-    private final ApplicationProperties applicationProperties;
     public static final String NOTIFICATION_TOPIC = "notification-topic";
 
-
     @Bean
-    public LettuceConnectionFactory lettuceConnectionFactory() {
-        ApplicationProperties.Redis redisConfig = applicationProperties.getRedis();
-        log.info("redisHost:{}, redisPort:{}", redisConfig.getHost(), redisConfig.getPort());
-
-        RedisStandaloneConfiguration configuration = new RedisStandaloneConfiguration(
-                redisConfig.getHost(),
-                redisConfig.getPort()
-        );
-
-        // Set password if provided
-        if (redisConfig.getPassword() != null && !redisConfig.getPassword().isEmpty()) {
-            configuration.setPassword(redisConfig.getPassword());
-        }
-
-        return new LettuceConnectionFactory(configuration);
-    }
-
-    @Bean
-    public RedisTemplate<String, Object> redisTemplate() {
+    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory) {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
 
         // Set the connection factory, this ensures that RedisTemplate can connect to the redis server
-        template.setConnectionFactory(lettuceConnectionFactory());
+        template.setConnectionFactory(redisConnectionFactory);
 
         // Redis stores data as binary, so serialization is required
         // StringRedisSerializer ensures that keys are stored as readable UTF-8 strings instead of raw bytes
