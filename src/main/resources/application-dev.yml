@@ -1,13 +1,13 @@
 spring:
-  # Database Configuration
+  # Database Configuration - PostgreSQL
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:lms_dev}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
       idle-timeout: 300000
       connection-timeout: 20000
       validation-timeout: 5000
@@ -15,8 +15,19 @@ spring:
 
   data:
     mongodb:
-      uri: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@localhost:27017/${MONGO_DB_NAME}?authSource=admin
+      uri: mongodb://${MONGO_USERNAME:tunguyen1104}:${MONGO_PASSWORD:tunguyen}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB_NAME:lms}?authSource=admin
       auto-index-creation: true
+
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: ${REDIS_POOL_MAX_ACTIVE:8}
+          max-idle: ${REDIS_POOL_MAX_IDLE:8}
+          min-idle: ${REDIS_POOL_MIN_IDLE:0}
 
   # JPA Configuration
   jpa:
@@ -28,11 +39,12 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
 
+  # Mail Configuration
   mail:
-    host: ${MAIL_HOST}
-    port: ${MAIL_PORT}
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
@@ -76,53 +88,28 @@ app:
       path: ${FILE_STORAGE_PATH:uploads/}
       avatar-folder: ${AVATAR_FOLDER:avatars/}
       thumbnail-folder: ${THUMBNAIL_FOLDER:thumbnails/}
+      video-folder: ${VIDEO_FOLDER:videos/}
       material-folder: ${MATERIAL_FOLDER:materials/}
-      max-size: ${MAX_FILE_SIZE:10MB}
+      max-size: ${MAX_FILE_SIZE:50MB}
   
   email:
     from: ${EMAIL_FROM:noreply@example.com}
     support: ${EMAIL_SUPPORT:support@lms-dev.local}
     confirm-user-endpoint: ${API_BASE_URL:http://localhost:8081}/api/auth/verify-email
 
-  # Redis Configuration using ApplicationProperties
-  redis:
-    host: ${REDIS_HOST:localhost}
-    port: ${REDIS_PORT:6379}
-    password: ${REDIS_PASSWORD:root}
-    timeout: 2000
-    pool:
-      max-active: 8
-      max-idle: 8
-      min-idle: 0
-      max-wait: -1
-
-# Logging Configuration (Development)
-logging:
-  level:
-    com.project.lms: DEBUG
-    org.springframework.security: DEBUG
-    org.springframework.web: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
-  file:
-    name: logs/lms-dev.log
-  logback:
-    rollingpolicy:
-      max-file-size: 10MB
-      max-history: 30
-
+# AWS S3 Configuration
 aws:
   s3:
     enabled: ${AWS_S3_ENABLED:false}
-    access-key: ${AWS_ACCESS_KEY_ID:dev-access-key}
-    secret-key: ${AWS_SECRET_ACCESS_KEY:dev-secret-key}
+    access-key: ${AWS_ACCESS_KEY_ID:}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:}
     region: ${AWS_REGION:ap-southeast-1}
     bucket-name: ${AWS_S3_BUCKET_NAME:lms-images}
 
 # Socket.IO Configuration
 socket:
   server:
-    host: ${SOCKET_HOST:localhost}
+    host: ${SOCKET_HOST:0.0.0.0}
     port: ${SOCKET_PORT:9092}
     boss-threads: 1
     worker-threads: 100
