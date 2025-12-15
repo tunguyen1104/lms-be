@@ -65,7 +65,6 @@ public class CourseNavigationService {
 
         if (accessLevel == AccessLevelEnum.NO_ACCESS) {
             log.warn("User {} has no access to course {}", currentUser.getId(), courseId);
-            throw new AppException(ErrorCode.FORBIDDEN);
         }
         
         // Fetch course with chapters (first query)
