@@ -51,7 +51,7 @@ public class ApplicationProperties {
         private String support = "support@lms.com";
         private String confirmUserEndpoint = "http://localhost:8081/api/auth/verify-email";
         // Front end confirmation endpoint
-        private String frontendConfirmEndpoint = "http://localhost:3000/verify";
+        private String frontendConfirmEndpoint = "https://lms-fe-vert.vercel.app/verify";
     }
 
     @Getter
